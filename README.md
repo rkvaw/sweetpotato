@@ -1,69 +1,60 @@
-# sweetpotato
+# sweetpotato — minimal yellow edition
 
-A one-page personal portfolio with three main sections:
+A personal, one-page portfolio inspired by the user's yellow-gradient reference. Original code and wording; no copied site assets.
 
-1. **Main** — name, firmware-developer introduction, experience highlight, and decorative circuit artwork.
-2. **About Me** — bio, toolkit, selected previous experience, and education.
-3. **Projects** — four résumé-based summaries, expandable contributions, and a small optional signal playground.
+- **Main:** a simple greeting, short introduction, previous employers, and personal GitHub link.
+- **About Me:** résumé-based bio, toolkit, selected previous experience, and education.
+- **Projects:** four expandable experience summaries. Nothing opens a separate project page.
 
-Navigation scrolls to sections on the same page; it does not open separate pages. The current section is highlighted as you scroll. The circuit and terminal aesthetic is a visual theme, with no hardware connection.
+The dark circuit panels and waveform demo have been removed. The background is static by default; an optional control enables a gentle gradient drift. Reduced-motion preferences disable the animation, and inactive tabs pause it.
 
-## Run locally
+## Update your existing live site
 
-No install or build is needed:
+Your GitHub Pages source is the **petsite** branch of `rkvaw/sweetpotato`. This package has not been pushed or published by the agent.
+
+1. Download and unzip this package.
+2. Open your repository on GitHub and select the **petsite** branch.
+3. Choose **Add file → Upload files**.
+4. Upload the contents inside the extracted `sweetpotato` folder, not the ZIP or enclosing folder. Replace the existing files in the repository root. In particular, upload `index.html`, `styles.css`, `portfolio.css`, `app.js`, and `favicon.svg` together.
+5. Commit the update to **petsite** with a message such as `Redesign portfolio with minimal yellow theme`.
+6. GitHub Pages will rebuild from that branch. Check the repository's **Actions** page for the Pages deployment result.
+7. Open `https://rkvaw.github.io/sweetpotato/`. If the previous design remains, force-refresh or use an Incognito window. No changes to the Pages settings or `main` are needed.
+
+The asset URLs include `?v=3` to avoid reusing cached styles and scripts from the earlier design. Future redesigns should bump this version together. `portfolio.css` is retained as an empty compatibility file so no deletions are required when updating the earlier package.
+
+## Local preview
+
+From the site folder:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000. All assets are local. HTML, CSS, and vanilla JavaScript only.
+Open http://127.0.0.1:8000. No install, build, or npm packages are needed. All asset paths are relative and work under the `/sweetpotato/` project path.
 
-## Add to the existing sweetpotato repository
+## Content and privacy
 
-The GitHub repository has not been changed. Extract the ZIP and copy the files **inside** its `sweetpotato` folder to the root of your local `rkvaw/sweetpotato` checkout. Include the new `portfolio.css` file; it contains the one-page layout styles.
+Résumé content is condensed into a bio, toolkit, previous roles, education, and four selected project summaries. Review these descriptions before publishing. Experience is described as listed in the supplied résumé; the site is not a verification of employment or credentials.
 
-Review on a branch:
+- The Meta-related role, affiliations, internal details, project metrics, code, and branding are excluded.
+- No phone, email, location, source résumé screenshots, or unrevised résumé download is included.
+- Other résumé projects are descriptive experience summaries, not personal open-source releases. There are no invented code links or contact details.
+- The gradient is original CSS artwork; no reference-site code, logos, text, fonts, or images were copied.
+- The only external links go to the supplied personal GitHub profile.
+- No analytics, cookies, storage, external fonts, libraries, APIs, or hardware connections.
+
+## Edit it
+
+Content is in `index.html`; styling is in `styles.css`. `app.js` handles current-section navigation, project filters, and the optional gradient motion control.
+
+Native `<details>` panels expand in place and work without JavaScript. Filters and motion controls are revealed only after JavaScript loads, so no non-functional buttons appear when it is disabled. The greeting emoji is decorative; the actual greeting is readable text.
+
+## Tests
+
+Use Node.js 22+ and a local Chromium binary:
 
 ```sh
-git switch -c resume-portfolio
-git add index.html styles.css portfolio.css app.js favicon.svg .nojekyll .gitignore README.md LICENSE TESTING.md tests/browser.mjs
-git commit -m "Personalise one-page portfolio with resume sections"
-git push -u origin resume-portfolio
+node tests/browser.mjs
 ```
 
-Create a pull request using your own authenticated GitHub setup. Never share an account password or token. Publishing or merging is a separate decision.
-
-## Optional GitHub Pages publication
-
-In the repository's **Settings → Pages**, select **Deploy from a branch**, then `main` and `/ (root)` after your reviewed changes have been merged. GitHub will show the deployed URL. The usual project-site address is `https://rkvaw.github.io/sweetpotato/`.
-
-All asset paths are relative, so the site works at both `/` and `/sweetpotato/`. No Actions workflow or build dependencies are required.
-
-## Content and privacy choices
-
-The supplied résumé was used to draft the introduction, toolkit, selected previous roles, education, and project summaries. Review the final wording before making the site public.
-
-- The Meta-related role, projects, internal technical details, metrics, and affiliations were excluded.
-- No company code, proprietary source files, company branding, photographs, or hardware schematics are included.
-- Only brief descriptive summaries of four other résumé projects are shown. They are not presented as personal open-source releases or linked to invented project repositories.
-- Phone number, email address, location, and the original résumé screenshots are not packaged or displayed. Contact currently links to the supplied personal GitHub profile.
-- The 5+ years claim follows the supplied résumé; update it yourself when appropriate.
-- There is no résumé-download button because the provided screenshots include material excluded from this site. Add a separate, reviewed public PDF later if wanted.
-- Project illustrations are original decorative artwork. The LED and signal playground are simulated and do not connect to devices.
-
-## Customise
-
-- Edit `index.html` for the name, bio, toolkit, experience, education, and projects.
-- Project contributions use native `<details>` elements and expand on the same page.
-- The `data-category` values drive the project filters. Update the filter count if adding projects.
-- `styles.css` contains the original shared design. `portfolio.css` adds the résumé edition and its responsive layout.
-- The GitHub links are in `index.html`. There is no contact form or invented email.
-- `app.js` handles navigation highlighting, filtering, the virtual LED, and simulated waveforms. The waveform scrolling is intentionally slowed for readability, not a timing instrument.
-
-## Accessibility and testing
-
-Native keyboard controls, visible focus outlines, skip navigation, semantic sections, live filter announcements, reduced-motion support, and a no-JavaScript fallback are included. Native contribution panels still work without JavaScript; filters and demos require it.
-
-Animation pauses when the tab, optional playground, or waveform is not visible. All runtime assets are local: no analytics, cookies, storage, fonts, libraries, API calls, or build dependencies.
-
-Run `node tests/browser.mjs` with Node.js 22+ and Chromium installed. Set `CHROME_BIN` if it is not at `/usr/bin/chromium-browser`. The test uses only localhost, closes its server and browser, and writes screenshots and its report under the Git-ignored `test-results/` folder. See `TESTING.md` for the verified scope.
+Set `CHROME_BIN` if Chromium is not at `/usr/bin/chromium-browser`. Tests use an isolated localhost server and browser, then shut both down. Results and screenshots go to the Git-ignored `test-results/` directory. No shared data is written. See `TESTING.md` for verified scope.

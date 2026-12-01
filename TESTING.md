@@ -1,23 +1,21 @@
-# Verification — one-page résumé edition
+# Verification — minimal yellow edition
 
-Tests cover the personalised portfolio using an isolated localhost server and Chromium. They do not read or modify any shared production data.
+The dependency-free browser test runs only against an isolated localhost server with Chromium. It does not read or modify production or shared data.
 
-Verified scope:
+Coverage:
 
-- Exactly three top-level page sections: Main, About Me, Projects.
-- Résumé-based name and intro; no Meta-related role or internal terms in visible page content, and no personal contact fields.
-- Valid same-page navigation and current-section highlighting on scroll.
-- Semantic HTML, one main landmark, one main heading, and unique element IDs.
-- Safe external-link attributes and accessible names for interactive controls.
-- Keyboard skip link and keyboard/click activation of the virtual LED.
-- Project filters and inline contribution panels.
-- Optional playground opens and resizes its canvas correctly.
-- Square, sine, and triangle waveforms; frequency/duty readouts; reset behaviour.
-- Reduced-motion initial pause, explicit opt-in to playback, and paused reset.
-- Responsive layouts at 320, 390, 540, 768, 820, 1024, 1440, and 1920 px without horizontal page overflow.
-- Native contribution panels work by keyboard even when JavaScript is disabled.
-- No external runtime requests, HTTP errors, or JavaScript exceptions.
+- Three top-level sections and same-page navigation: Main, About Me, Projects.
+- Personalised résumé content and checks for excluded work-related details and contact fields.
+- Semantic landmarks, unique element IDs, valid anchor targets, and safe external-link attributes.
+- Accessible control names, keyboard skip link, and keyboard operation of the motion toggle.
+- Static gradient by default, explicit start/stop, and reduced-motion support without automatic restart.
+- Current-section navigation and readable sticky header on scroll.
+- All four project panels expand and collapse, with contribution details.
+- Wearable/sensing filters and selected-button state.
+- Responsive layouts at 320, 375, 390, 540, 768, 820, 1024, 1440, and 1920 px without horizontal page overflow.
+- Project panels expand by keyboard even when JavaScript is disabled.
+- No external runtime asset requests, HTTP failures, or JavaScript exceptions.
 
-Desktop and mobile screenshots were visually checked. This is Chromium testing, not exhaustive cross-browser testing or accessibility certification.
+Desktop and mobile screenshots are visually reviewed after the run. This is Chromium testing, not exhaustive cross-browser testing or accessibility certification.
 
-Re-run: `node tests/browser.mjs` with Node.js 22+ and Chromium. The generated `test-results/report.json` contains the result and check count for that run. No npm dependencies are required.
+Re-run with `node tests/browser.mjs` using Node.js 22+ and Chromium. Its `test-results/report.json` records the result and passed check count.

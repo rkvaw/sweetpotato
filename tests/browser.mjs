@@ -131,70 +131,57 @@ try {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
   assert.equal(await evaluate('document.activeElement.classList.contains("skip-link")'), true);
   report('Keyboard skip link is first focus target');
-  await evaluate('document.getElementById("gpio-toggle").click()');
-  assert.equal(await evaluate('document.getElementById("gpio-value").textContent'), 'LOW');
-  assert.equal(await evaluate('document.querySelector(".board-panel").classList.contains("led-off")'), true);
-  await evaluate('document.getElementById("gpio-toggle").focus()');
+  assert.equal(await evaluate('document.body.classList.contains("motion-on")'), false);
+  await evaluate('document.getElementById("motion-toggle").click()');
+  assert.equal(await evaluate('document.getElementById("motion-toggle").getAttribute("aria-pressed")'), 'true');
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".ambient"), "::before").animationName'), 'light-drift');
+  await evaluate('document.getElementById("motion-toggle").click()');
+  assert.equal(await evaluate('document.body.classList.contains("motion-on")'), false);
+  report('Gradient is static by default and motion can be enabled and stopped');
+  await evaluate('document.getElementById("motion-toggle").focus()');
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await send('Input.dispatchKeyEvent', { type: 'char', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13 });
   await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-  assert.equal(await evaluate('document.getElementById("gpio-value").textContent'), 'HIGH');
-  report('Simulated LED works by click and keyboard');
+  assert.equal(await evaluate('document.body.classList.contains("motion-on")'), true);
+  report('Gradient motion control works by keyboard');
   for (const category of ['wearables', 'sensing', 'all']) {
     await evaluate(`document.querySelector('[data-filter="${category}"]').click()`);
-    assert.equal(await evaluate('[...document.querySelectorAll(".project-card")].filter(p => !p.hidden).length'), category === 'all' ? 4 : 2);
+    assert.equal(await evaluate('[...document.querySelectorAll(".project")].filter(p => !p.hidden).length'), category === 'all' ? 4 : 2);
     assert.equal(await evaluate('[...document.querySelectorAll("[data-filter]")].filter(button => button.getAttribute("aria-pressed") === "true").length'), 1);
   }
   report('Project filters and selection states');
   for (const section of ['home', 'about', 'projects']) {
-    await evaluate(`scrollTo({ top: document.getElementById('${section}').offsetTop - 105, behavior: 'instant' })`);
+    await evaluate(`scrollTo({ top: document.getElementById('${section}').offsetTop - document.querySelector('.site-header').offsetHeight - 10, behavior: 'instant' })`);
     await settle();
     assert.equal(await evaluate('document.querySelector(".site-header nav [aria-current]").getAttribute("href")'), `#${section}`);
   }
   report('Current navigation follows scroll position on the same page');
-  await evaluate('document.querySelector(".project-details summary").click()');
-  assert.equal(await evaluate('document.querySelector(".project-details").open'), true);
-  await evaluate('document.querySelector(".project-details summary").click()');
-  assert.equal(await evaluate('document.querySelector(".project-details").open'), false);
-  report('Project contributions expand and collapse inline');
-  assert.equal(await evaluate('document.getElementById("lab").open'), false);
-  await evaluate('document.querySelector(".playground > summary").click(); document.getElementById("lab").scrollIntoView({ behavior: "instant" });'); await settle();
-  assert.ok(await evaluate('document.getElementById("waveform").width > 0'));
-  report('Optional playground opens with correctly resized canvas');
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'LIVE');
-  await evaluate('document.getElementById("play-toggle").click()');
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'PAUSED');
-  const before = await evaluate('document.getElementById("waveform").toDataURL()');
-  for (const type of ['sine', 'triangle', 'square']) {
-    await evaluate(`(() => { const input = document.getElementById('wave-type'); input.value = '${type}'; input.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-    assert.equal(await evaluate('document.getElementById("duty").disabled'), type !== 'square');
-    assert.equal(await evaluate('document.getElementById("scope-wave-label").textContent'), `${type.toUpperCase()} WAVE`);
+  assert.equal(await evaluate('document.querySelector(".site-header").classList.contains("is-scrolled")'), true);
+  report('Header gains a readable background on scroll');
+  for (let index = 0; index < 4; index++) {
+    await evaluate(`document.querySelectorAll('.project-details summary')[${index}].click()`);
+    assert.equal(await evaluate(`document.querySelectorAll('.project-details')[${index}].open`), true);
+    assert.ok(await evaluate(`document.querySelectorAll('.project-details')[${index}].querySelector('li').textContent.length > 10`));
+    await evaluate(`document.querySelectorAll('.project-details summary')[${index}].click()`);
+    assert.equal(await evaluate(`document.querySelectorAll('.project-details')[${index}].open`), false);
   }
-  await evaluate('const f = document.getElementById("frequency"); f.value = "9"; f.dispatchEvent(new Event("input")); const d = document.getElementById("duty"); d.value = "75"; d.dispatchEvent(new Event("input"));');
-  assert.equal(await evaluate('document.getElementById("signal-readout").textContent'), 'square / 9 Hz / duty 75%');
-  assert.notEqual(await evaluate('document.getElementById("waveform").toDataURL()'), before);
-  report('Waveforms, frequency, duty cycle, and rendered canvas update');
-  await evaluate('document.getElementById("scope-reset").click()');
-  assert.equal(await evaluate('document.getElementById("signal-readout").textContent'), 'square / 3 Hz / duty 50%');
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'LIVE');
-  report('Reset restores defaults and playback');
+  report('All four projects expand and collapse with resume contribution details');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }); await settle();
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'PAUSED');
+  assert.equal(await evaluate('document.body.classList.contains("motion-on")'), false);
+  assert.equal(await evaluate('document.getElementById("motion-toggle").disabled'), true);
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".ambient"), "::before").animationName'), 'none');
   await navigate(); await settle();
-  await evaluate('document.getElementById("lab").open = true'); await settle();
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'PAUSED');
-  await evaluate('document.getElementById("play-toggle").click()');
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'LIVE');
-  await evaluate('document.getElementById("scope-reset").click()');
-  assert.equal(await evaluate('document.getElementById("scope-status").textContent'), 'PAUSED');
-  report('Reduced motion pauses initially, respects explicit play, and resets paused');
-  for (const width of [320, 390, 540, 768, 820, 1024, 1440, 1920]) {
+  assert.equal(await evaluate('document.getElementById("motion-label").textContent'), 'Motion reduced');
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }); await settle();
+  assert.equal(await evaluate('document.body.classList.contains("motion-on")'), false);
+  assert.equal(await evaluate('document.getElementById("motion-toggle").disabled'), false);
+  report('Reduced motion stops animation and never automatically restarts it');
+  for (const width of [320, 375, 390, 540, 768, 820, 1024, 1440, 1920]) {
     await viewport(width);
     const layout = await evaluate('({ viewport: innerWidth, scroll: document.documentElement.scrollWidth, overflowing: [...document.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1) && !e.classList.contains("sr-only"); }).map(e => e.tagName + "." + e.className).slice(0, 8) })');
     assert.ok(layout.scroll <= layout.viewport + 1, `Horizontal page overflow at ${width}: ${JSON.stringify(layout)}`);
     report('Responsive viewport', `${width}px without horizontal page overflow`);
   }
-  await evaluate('document.getElementById("lab").open = false');
   await viewport(1440, 1000); await evaluate('scrollTo({ top: 0, behavior: "instant" })'); await settle();
   await screenshot('desktop.png'); await screenshot('desktop-hero.png', false);
   await viewport(390, 844); await evaluate('scrollTo(0,0)'); await settle();
