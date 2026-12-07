@@ -1,0 +1,4 @@
+/* Supplied scenes: same cropping as poster/canvas, beneath all foreground content. */
+#scene-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;image-rendering:pixelated;opacity:0;pointer-events:none}
+.scene-poster{background-image:url('./assets/custom-scenes/scenes/mg-road-metro-poster.webp')}
+@media(max-width:540px){#scene-video{object-position:62% center}}

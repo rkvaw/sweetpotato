@@ -1,0 +1,128 @@
+[
+  {
+    "id": "cafe",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 301901,
+    "atlasBytes": 128130
+  },
+  {
+    "id": "train",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 93043,
+    "atlasBytes": 43870
+  },
+  {
+    "id": "desk",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 89362,
+    "atlasBytes": 35644
+  },
+  {
+    "id": "sunrise",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 80852,
+    "atlasBytes": 33876
+  },
+  {
+    "id": "sunset",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 85231,
+    "atlasBytes": 35168
+  },
+  {
+    "id": "golden",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 73409,
+    "atlasBytes": 33990
+  },
+  {
+    "id": "mg-road",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 891960,
+    "atlasBytes": 625726,
+    "webmBytes": 62205
+  },
+  {
+    "id": "kr-market",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 603347,
+    "atlasBytes": 754878,
+    "webmBytes": 62729
+  },
+  {
+    "id": "lalbagh",
+    "width": 320,
+    "height": 180,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 501114,
+    "atlasBytes": 650058,
+    "webmBytes": 57841
+  },
+  {
+    "id": "mg-gold",
+    "width": 480,
+    "height": 270,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 3422721,
+    "atlasBytes": 1942354,
+    "webmBytes": 75191
+  },
+  {
+    "id": "market-gold",
+    "width": 480,
+    "height": 270,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 334265,
+    "atlasBytes": 2094984,
+    "webmBytes": 81454
+  },
+  {
+    "id": "lalbagh-gold",
+    "width": 480,
+    "height": 270,
+    "frames": 48,
+    "columns": 8,
+    "durationMs": 4000,
+    "gifBytes": 4694262,
+    "atlasBytes": 2849256,
+    "webmBytes": 104958
+  }
+]

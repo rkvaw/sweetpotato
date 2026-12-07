@@ -1,0 +1,44 @@
+[
+  {
+    "id": "mg-road-metro",
+    "name": "MG Road Metro",
+    "motion": "Filter-coffee steam and sunlit dust",
+    "width": 1280,
+    "height": 720,
+    "durationSeconds": 4,
+    "fps": 12,
+    "audio": false,
+    "webm": "scenes/mg-road-metro.webm",
+    "mp4": "scenes/mg-road-metro.mp4",
+    "poster": "scenes/mg-road-metro-poster.webp",
+    "gif": "scenes/mg-road-metro.gif"
+  },
+  {
+    "id": "kr-market",
+    "name": "KR Market",
+    "motion": "Marigold petals and dust in the flower arcade",
+    "width": 1280,
+    "height": 720,
+    "durationSeconds": 4,
+    "fps": 12,
+    "audio": false,
+    "webm": "scenes/kr-market.webm",
+    "mp4": "scenes/kr-market.mp4",
+    "poster": "scenes/kr-market-poster.webp",
+    "gif": "scenes/kr-market.gif"
+  },
+  {
+    "id": "lalbagh-glass-house",
+    "name": "Lalbagh Glass House",
+    "motion": "Bougainvillea petals in the garden",
+    "width": 1280,
+    "height": 720,
+    "durationSeconds": 4,
+    "fps": 12,
+    "audio": false,
+    "webm": "scenes/lalbagh-glass-house.webm",
+    "mp4": "scenes/lalbagh-glass-house.mp4",
+    "poster": "scenes/lalbagh-glass-house-poster.webp",
+    "gif": "scenes/lalbagh-glass-house.gif"
+  }
+]

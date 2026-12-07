@@ -37,24 +37,5 @@
   }));
   document.querySelector('.filter-row').hidden = false;
 
-  // Decorative gradient is static by default and can always be stopped.
-  const motion = document.getElementById('motion-toggle');
-  const motionLabel = document.getElementById('motion-label');
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let motionRequested = false;
-  function syncMotion() {
-    const moving = motionRequested && !reducedMotion.matches;
-    motion.setAttribute('aria-pressed', String(moving));
-    motion.disabled = reducedMotion.matches;
-    motionLabel.textContent = reducedMotion.matches ? 'Motion reduced' : `Gradient motion: ${moving ? 'on' : 'off'}`;
-    document.body.classList.toggle('motion-on', moving && !document.hidden);
-  }
-  motion.addEventListener('click', () => { motionRequested = !motionRequested; syncMotion(); });
-  reducedMotion.addEventListener('change', event => {
-    if (event.matches) motionRequested = false;
-    syncMotion();
-  });
-  document.addEventListener('visibilitychange', syncMotion);
-  motion.hidden = false;
-  syncMotion();
+  // Scene animation and reduced-motion controls are owned by scenes.js.
 })();
