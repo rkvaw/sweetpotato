@@ -1,0 +1,15 @@
+{
+  "id": "vashi-station-front",
+  "name": "Vashi Railway Station \u2014 front plaza (slow CRT)",
+  "width": 1280,
+  "height": 720,
+  "fps": 20,
+  "durationSeconds": 6.75,
+  "speed": 0.8,
+  "audio": false,
+  "webm": "scenes/vashi-station-front-crt.webm",
+  "mp4": "scenes/vashi-station-front-crt.mp4",
+  "cleanWebm": "scenes/vashi-station-front-clean.webm",
+  "poster": "scenes/vashi-station-front-poster.webp",
+  "gif": "scenes/vashi-station-front-crt.gif"
+}

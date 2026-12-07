@@ -30,12 +30,12 @@ export async function runChecks(t) {
   assert.ok(!requests.some(x=>/\.(mp3|gif|webm|mp4)($|\?)/.test(x)));
   report('No audio, video, or GIF download before explicit Play');
   assert.equal(await E('document.getElementById("area-name").textContent'),'10 · MG Road');
-  for(const [id,label] of [['market-gold','11 · KR Market'],['lalbagh-gold','12 · Lalbagh'],['vidhana-soudha','13 · Vidhana Soudha'],['mg-gold','10 · MG Road']]) {
+  for(const [id,label] of [['market-gold','11 · KR Market'],['lalbagh-gold','12 · Lalbagh'],['vidhana-soudha','13 · Vidhana Soudha'],['vashi-station','14 · Vashi Station'],['mg-gold','10 · MG Road']]) {
     await click('change-area'); await until(`document.querySelector('.scene-world').dataset.ready === '${id}'`);
     assert.equal(await E('document.getElementById("area-name").textContent'),label);
     assert.equal(await E('document.getElementById("scene-video").childElementCount'),0);
   }
-  report('One Change area button cycles 10, 11, 12, 13 and wraps back to 10');
+  report('One Change area button cycles 10 through 14 and wraps back to 10');
   await openMenu();
   assert.equal(await E('document.activeElement.id'),'quick-search');
   assert.equal(await E('document.querySelector(".scene-settings").getAttribute("role")'),'group');
@@ -51,7 +51,7 @@ export async function runChecks(t) {
   assert.equal(await E('document.body.classList.contains("scene-focus")'),true);
   await E('document.getElementById("scanline-toggle").click(); document.getElementById("focus-toggle").click()'); await closeMenu();
   report('Scanline and background dim controls work from Menu settings');
-  for(let i=0;i<4;i++) {
+  for(let i=0;i<5;i++) {
     await click('change-area'); await until('document.querySelector(".scene-world").dataset.ready === document.body.dataset.scene');
     await openMenu(); await click('motion-toggle'); await until('!document.getElementById("scene-video").paused && document.getElementById("scene-video").currentTime>.12');
     if (i===2) {
@@ -61,10 +61,23 @@ export async function runChecks(t) {
       assert.equal(await E('document.getElementById("scene-video").childElementCount'),1);
       await closeMenu(); await screenshot('vidhana-hero.png'); await openMenu();
     }
+    if (i===3) {
+      assert.equal(await E('document.getElementById("scene-video").videoWidth'),1280);
+      assert.ok(await E('Math.abs(document.getElementById("scene-video").duration-6.75)<.06'));
+      assert.ok(await E('document.getElementById("scene-video").currentSrc.endsWith("vashi-station-crt.webm")'));
+      assert.equal(await E('document.getElementById("scanline-layer").hidden'),true);
+      await closeMenu(); await screenshot('vashi-hero.png'); await openMenu();
+      await click('scanline-toggle');
+      await until('!document.getElementById("scene-video").paused && document.getElementById("scene-video").currentTime>.12 && document.getElementById("scene-video").currentSrc.endsWith("vashi-station-clean.webm")');
+      assert.equal(await E('document.getElementById("scanline-layer").hidden'),true);
+      await click('scanline-toggle');
+      await until('!document.getElementById("scene-video").paused && document.getElementById("scene-video").currentTime>.12 && document.getElementById("scene-video").currentSrc.endsWith("vashi-station-crt.webm")');
+      report('Vashi 720p slow loop supports supplied CRT/clean variants without double scanlines');
+    }
     await click('motion-toggle'); await closeMenu();
   }
-  report('All four silent videos decode and play; area 13 is a three-second 640x360 loop');
-  await click('change-area'); await click('change-area'); await click('change-area'); await click('change-area');
+  report('All five silent videos decode and play');
+  await click('change-area'); await click('change-area'); await click('change-area'); await click('change-area'); await click('change-area');
   await until('document.querySelector(".scene-world").dataset.ready === "mg-gold"');
   assert.equal(await E('document.body.dataset.scene'),'mg-gold');
   report('Rapid background cycling keeps the final area selected');

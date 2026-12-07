@@ -69,7 +69,7 @@
       goTo('terminal');
       document.getElementById('terminal-input').focus({ preventScroll: true });
     } },
-    { title: 'Change area', note: 'Cycle MG Road, KR Market, Lalbagh, Vidhana Soudha', run: () => document.getElementById('change-area').click() },
+    { title: 'Change area', note: 'Cycle MG Road, KR Market, Lalbagh, Vidhana Soudha, Vashi Station', run: () => document.getElementById('change-area').click() },
     { title: 'Background motion', note: 'Play / pause the silent scene', run: () => document.getElementById('motion-toggle').click() }
   ];
   function filterMenu() {

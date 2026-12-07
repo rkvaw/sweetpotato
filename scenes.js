@@ -15,7 +15,8 @@
     { id: 'mg-gold', number: 10, name: 'MG Road', file: 'mg-road-metro' },
     { id: 'market-gold', number: 11, name: 'KR Market', file: 'kr-market' },
     { id: 'lalbagh-gold', number: 12, name: 'Lalbagh', file: 'lalbagh-glass-house' },
-    { id: 'vidhana-soudha', number: 13, name: 'Vidhana Soudha', file: 'vidhana-soudha', formats: [['webm', 'video/webm']] }
+    { id: 'vidhana-soudha', number: 13, name: 'Vidhana Soudha', file: 'vidhana-soudha', formats: [['webm', 'video/webm']] },
+    { id: 'vashi-station', number: 14, name: 'Vashi Station', file: 'vashi-station-crt', poster: 'vashi-station', cleanFile: 'vashi-station-clean' }
   ];
   let index = 0;
   let running = false;
@@ -41,11 +42,14 @@
     const token = request;
     const attempt = ++playAttempt;
     const area = current();
-    if (video.dataset.scene !== area.id) {
-      unload(); video.dataset.scene = area.id;
-      for (const [ext, type] of area.formats || [['webm', 'video/webm'], ['mp4', 'video/mp4']]) {
+    const clean = Boolean(area.cleanFile && document.getElementById('scanline-toggle').getAttribute('aria-pressed') !== 'true');
+    const file = clean ? area.cleanFile : area.file;
+    const sourceKey = `${area.id}/${file}`;
+    if (video.dataset.scene !== sourceKey) {
+      unload(); video.dataset.scene = sourceKey;
+      for (const [ext, type] of clean ? [['webm', 'video/webm']] : area.formats || [['webm', 'video/webm'], ['mp4', 'video/mp4']]) {
         const source = document.createElement('source');
-        source.src = `./assets/custom-scenes/scenes/${area.file}.${ext}`;
+        source.src = `./assets/custom-scenes/scenes/${file}.${ext}`;
         source.type = type; video.append(source);
       }
       video.load();
@@ -71,7 +75,9 @@
     changeButton.setAttribute('aria-label', `Change area. Current area: ${area.number}, ${area.name}`);
     world.dataset.scene = area.id; world.dataset.ready = ''; world.dataset.renderer = 'poster';
     document.body.dataset.scene = area.id;
-    const url = `./assets/custom-scenes/scenes/${area.file}-poster.webp`;
+    const url = `./assets/custom-scenes/scenes/${area.poster || area.file}-poster.webp`;
+    // Vashi's CRT video has scanlines baked in; do not stack our extra overlay on it.
+    document.getElementById('scanline-layer').hidden = Boolean(area.cleanFile) || document.getElementById('scanline-toggle').getAttribute('aria-pressed') !== 'true';
     poster.style.backgroundImage = `url("${url}")`; sync();
     const image = new Image();
     image.onload = () => { if (token === request) world.dataset.ready = area.id; };
@@ -88,7 +94,12 @@
   document.getElementById('scanline-toggle').addEventListener('click', event => {
     const on = event.currentTarget.getAttribute('aria-pressed') !== 'true';
     event.currentTarget.setAttribute('aria-pressed', String(on));
-    document.getElementById('scanline-layer').hidden = !on;
+    document.getElementById('scanline-layer').hidden = Boolean(current().cleanFile) || !on;
+    if (current().cleanFile) {
+      playAttempt++; pending = false; unload();
+      world.dataset.renderer = 'poster';
+      if (running) start(); else sync();
+    }
   });
   document.getElementById('focus-toggle').addEventListener('click', event => {
     const on = event.currentTarget.getAttribute('aria-pressed') !== 'true';

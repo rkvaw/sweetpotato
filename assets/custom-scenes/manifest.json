@@ -54,5 +54,21 @@
     "poster": "scenes/vidhana-soudha-poster.webp",
     "gif": "scenes/vidhana-soudha.gif",
     "bakedScanlines": true
+  },
+  {
+    "id": "vashi-station",
+    "name": "Vashi Station",
+    "motion": "Supplied slower front-plaza CRT loop",
+    "width": 1280,
+    "height": 720,
+    "durationSeconds": 6.75,
+    "fps": 20,
+    "audio": false,
+    "webm": "scenes/vashi-station-crt.webm",
+    "mp4": "scenes/vashi-station-crt.mp4",
+    "cleanWebm": "scenes/vashi-station-clean.webm",
+    "poster": "scenes/vashi-station-poster.webp",
+    "gif": "scenes/vashi-station.gif",
+    "bakedScanlines": true
   }
 ]
