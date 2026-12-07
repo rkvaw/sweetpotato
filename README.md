@@ -1,38 +1,31 @@
-# Pixel-loop portfolio
+# Personal portfolio — four-area edition
 
-Original generated pixel artwork and custom animations behind Ramesh's one-page portfolio. No artwork, GIFs, music, or code was copied from Lofi Cafe.
+A single scrolling portfolio with Main, About Me, and Projects. Larger, softer system sans-serif fonts are used for the page, navigation, and player; only the optional terminal keeps a monospace font. No external font downloads.
 
-## What's included
+## Changes in this edition
 
-- **Your supplied Bengaluru golden-hour set:** MG Road Metro (the default), KR Market, and Lalbagh Glass House now use the exact poster/video files from the attached `bengaluru-golden-hour-assets.zip`. No new artwork was generated. The files are stored separately in `assets/custom-scenes/` so the original project assets are not overwritten.
-- The three supplied silent 1280×720 videos are four-second loops. WebM is selected first with MP4 as a browser fallback. They load only after Play; a still poster is shown before then. Supplied GIF copies are retained for download/reuse, not used for unpausable playback.
-- **Bengaluru after dark:** MG Road Metro in the rain, KR Market with marigold stalls, and Lalbagh Glass House in the mist. The six Bengaluru scenes are stylised interpretations, not location footage, and also come as muted WebM files.
-- **Night scenes:** rainy café, night train, and late-night desk.
-- **Warm light:** sunrise café (peach/lavender morning, small distant birds), sunset train (salmon sky and sunlit motes), and golden-hour desk (honey light, dust and coffee steam).
-- Every scene has a still PNG, a four-second looping GIF, and a compact WebP sprite atlas. The warm scenes have no rain layer; the light stays stable without flashing.
-- The fixed background stays behind Main, About Me, and Projects. Dark reading panels keep the résumé content legible as you scroll.
-- Previous/next and scene selector switch backgrounds; play/pause controls real animation playback.
-- Optional scanlines are confined to the background, not painted over text.
-- Focus dims the scenery further. The theme button switches reading panels between dark and light.
-- Quick menu, terminal, project filters, scroll progress, and inline project contributions remain.
+- Removed the `ramesh.exe / after hours` label, top-left wordmark, and entire bottom footer.
+- Areas **10, 11, 12** remain MG Road, KR Market, and Lalbagh. Added **13 · Vidhana Soudha** from the supplied `vidhana-soudha-lofi-sunflare.gif`, preserving the original GIF and creating a smaller silent WebM plus still poster.
+- One bottom dock: **Play/Pause + Volume**, and **Change area** with the current area's name.
+- One Change area button cycles 10 → 11 → 12 → 13 → 10. No left/right arrows or background dropdown.
+- No music track title shown in the interface. The existing local four-minute instrumental is unchanged.
+- Moved background-motion, scanlines, and dimming controls into the clearer Menu, rather than crowding the player. Background animation remains opt-in and pausable.
+- Larger navigation sits on a high-contrast panel. Body text is 17 px on desktop and 16 px on mobile. Player controls remain at least 15 px with 44 px button targets.
+- Removed unused old scene assets from this new ZIP. The site's code never requests them; old uploaded GitHub files can be deleted optionally.
 
-All backgrounds start **paused**, and prefer-reduced-motion disables playback. Inactive browser tabs stop animation. The three supplied golden-hour backgrounds use native video Play/Pause; the other nine choices use Canvas sprite atlases. No animated GIF is used directly as a website background. Only the active video is kept loaded, and it is unloaded when switching scenes. The poster stays available as a fallback if playback is unavailable.
+## Update petsite
 
-**Music:** a new locally hosted four-minute original instrumental, “Quiet Workbench” (64 BPM, soft electric-piano-like tones, bass and subdued percussion). No external recordings or samples were used. The small player starts off and loads the MP3 only after an explicit Play click, then fades in at a quiet default. Pause fades out and preserves the playhead. Backgrounding the tab pauses music, and returning requires another Play click. Volume is adjustable from 0–35%.
+The agent has not pushed or changed the live repository.
 
-The 80 kbps MP3 is about 2.4 MB. There are no YouTube/Spotify/radio embeds, third-party music requests, cookies, listening analytics, stored preferences, or microphone access. The ordinary hosting provider still receives asset requests. The sound is synthesised, not a stock recording; audition it before publishing. It repeats with a soft ending, not a promise of gapless MP3 playback. The track and music-player code are unchanged from the previous package.
+1. Unzip the package and upload the files inside `sweetpotato` to the repository root on **petsite**, replacing matching files.
+2. Include `assets/custom-scenes/` and `assets/audio/`, keeping their directory paths.
+3. Replace `index.html`, `styles.css`, `portfolio.css`, `scenes.css`, `app.js`, `interactions.js`, `scenes.js`, and `music.js`/`music.css` together.
+4. Commit to **petsite**; GitHub Pages will rebuild from your configured source. No changes to main or Pages settings are needed.
+5. Force-refresh the site with Command+Shift+R on Mac if the old layout is cached.
 
-## Publish the update
+The code uses `?v=11` asset URLs. `custom-scenes.css` is no longer needed; its poster styling is included in `scenes.css`.
 
-The agent has not pushed or changed your live GitHub site.
-
-1. Unzip the package and open the `sweetpotato` folder.
-2. In `rkvaw/sweetpotato`, select the **petsite** branch.
-3. Use **Add file → Upload files**, and upload the contents inside this folder—not the enclosing folder or ZIP.
-4. Upload the new **assets/custom-scenes/** folder, **custom-scenes.css**, and updated **scenes.js** and **index.html**. Keep the existing **assets/audio/**, **music.js**, **music.css**, and **assets/scenes/** files. If uploading the complete package, preserve all folder paths and replace matching site files; no install, GIF regeneration, or build is required.
-5. Commit to **petsite**. Your configured GitHub Pages source will rebuild from that branch; no changes to `main` or Pages settings are needed.
-
-The site code asset version in `index.html` is `?v=9`; music files keep their previous version because they did not change. The usual site address is `https://rkvaw.github.io/sweetpotato/`. Check the Pages deployment result under Actions before assessing the update; if old content persists, force-refresh.
+**Optional cleanup:** after this edition is working, remove the old `assets/scenes/`, `tools/bengaluru-stills/`, `tools/build-scenes.py`, `tools/build-bengaluru.py`, `tools/build-bengaluru-gold.py`, and `custom-scenes.css` from the repository if they remain from previous uploads. They are not loaded by this version. Do not delete `assets/custom-scenes/` or `assets/audio/`.
 
 ## Local preview
 
@@ -40,37 +33,24 @@ The site code asset version in `index.html` is `?v=9`; music files keep their pr
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000. No install or build is needed to run the site. All assets are local, with relative paths compatible with `/sweetpotato/`.
+No build or installation required. Open http://127.0.0.1:8000. Relative paths work under `/sweetpotato/`.
 
-## Custom animation sources
+## Backgrounds and music
 
-`assets/custom-scenes/manifest.json` and its README describe the exact files you supplied. WebM sizes are about 269 KB (MG Road), 315 KB (KR Market), and 397 KB (Lalbagh), versus multi-megabyte GIF copies for two scenes. These video/poster files are used directly, with no conversion. The supplied GIFs contain baked scanlines; the site uses the videos/posters without those lines and adds an optional separate background-only scanline layer.
+The first three backgrounds use the supplied WebM videos, MP4 alternates, and still posters. Area 13 uses a three-second, 640×360 WebM converted from the supplied GIF, about 269 KB instead of the original 3.26 MB GIF. The GIF has scanlines baked into its pixels; the scanline toggle only changes our extra overlay and cannot remove those baked lines. No MP4 is included for area 13; unsupported video browsers retain the still poster. GIF originals are included for reuse, but not used for runtime playback. Only a still poster loads initially; video starts through Menu → Play background motion. Press the same control to pause. Reduced-motion preferences disable movement. The background is silent; music is independently controlled.
 
-`assets/scenes/manifest.json` describes the original atlas assets, which are preserved for the nine other background choices. The old golden-hour atlases remain in the package for compatibility but are not loaded by the three updated scene choices.
+Change area resets a paused scene to its poster. If the visitor already enabled background motion, it continues in the newly selected area. Only the active video's sources are kept loaded.
 
-The GIF copies are 640×360 with 48 frames and a four-second loop, using a fixed 128-colour palette. Night scenes add rain, puddle ripples, and steam. Warm scenes use periodic sunlit dust paths, small bird movement, and coffee steam—no global brightness flashing. These layers were added in code over original generated pixel art. Some rain/steam details in the source artwork remain part of the still image.
+Music remains off by default and is downloaded only after Play. The four-minute MP3 is about 2.4 MB, locally hosted, with a quiet default volume and gentle fades. Leaving the tab pauses it and returning does not automatically resume. There are no YouTube/Spotify/radio embeds or music-service requests. No credentials, tracking, microphone access, cookies, or persistent storage are added. The hosting provider still receives normal asset requests.
 
-To customise or regenerate the GIFs and atlases, install the public open-source Pillow package and run:
+The source/provenance note remains in `assets/audio/README.md`; music is synthesised from original tones/noise, not a stock-library recording. Listen before publishing; no blanket copyright/privacy guarantee is claimed.
 
-```sh
-python3 -m pip install Pillow
-python3 tools/build-scenes.py
-```
+## Future areas
 
-This helper regenerates the six original loops from local PNGs. For the Bengaluru artwork, run `python3 -m pip install Pillow numpy imageio-ffmpeg` followed by `python3 tools/build-bengaluru.py`. Run `python3 tools/build-bengaluru-gold.py` for the golden-hour edition. These two scripts use the included source stills in `tools/bengaluru-stills/` and lets you tune rain, glow, and fog. Both run offline and only write into `assets/scenes/`.
+Send new GIF/video assets when ready. Each new area can be added to the `areas` list in `scenes.js`; the single Change area button automatically cycles the list. Prefer a small silent WebM/MP4 loop and still poster alongside the GIF, so real pause works without heavy GIF downloads.
 
-## Privacy and content
+## Tests
 
-The résumé-derived text remains unchanged apart from the shorter hero. Meta-related roles, internal details, code, branding, metrics, credentials, contact fields, and the raw résumé screenshots are not included. Other company projects remain descriptive experience summaries, not open-source releases.
+`node tests/browser.mjs` runs isolated localhost browser checks with Node.js 22+ and Chromium. No npm dependencies. `tests/ui-checks.mjs` holds the checks; both files are included. Screenshots/reports are written to ignored `test-results/` only. See `TESTING.md` for coverage.
 
-There is no analytics, persistent storage, external script, API, or hardware connection. Runtime network activity is only same-origin asset loading, including audio after Play; user-clicked external links go to the supplied GitHub profile. The terminal never interprets arbitrary input as code.
-
-## Audio source
-
-The generated recording and composition are included for this personal project, with no stock-library or streaming-service dependencies. `assets/audio/track.json` records duration, tempo, source and size. `assets/audio/README.md` documents the source. To regenerate the same original track, install public open-source numpy and ffmpeg, then run `python3 tools/build-music.py`. The helper synthesises tones and noise offline; normal site operation does not need these dependencies. When replacing the track later, update the source note and ensure the new file is suitable for your intended use.
-
-## Verification
-
-Run `node tests/browser.mjs` with Node.js 22+ and local Chromium. It tests only localhost and closes the browser and server. Set `CHROME_BIN` if needed. The generated report/screenshots go to Git-ignored `test-results/`.
-
-The site still works without JavaScript: MG Road golden-hour poster, navigation, résumé text, and native project panels. Scene switching and other JS controls are hidden in that case. See `TESTING.md` for the browser/asset checks.
+The résumé content and privacy exclusions are retained. No company source code or internal material, credentials, phone/email fields, or raw résumé screenshots are packaged. Without JavaScript, the default poster, normal links, and native project details remain available; JS-only dock/menu tools stay hidden.

@@ -6,30 +6,27 @@
   <meta name="theme-color" content="#0b1220">
   <meta name="description" content="Ramesh Vawadra — Firmware Developer. A personal portfolio of embedded systems experience and selected projects, in a simple one-page layout.">
   <title>Ramesh Vawadra — Personal Portfolio</title>
-  <link rel="icon" href="./favicon.svg?v=9" type="image/svg+xml">
-  <link rel="stylesheet" href="./styles.css?v=9">
-  <link rel="stylesheet" href="./portfolio.css?v=9">
-  <link rel="stylesheet" href="./scenes.css?v=9">
-  <script src="./app.js?v=9" defer></script>
-  <script src="./interactions.js?v=9" defer></script>
-  <script src="./scenes.js?v=9" defer></script>
-  <link rel="stylesheet" href="./music.css?v=1">
-  <link rel="stylesheet" href="./custom-scenes.css?v=1">
-  <script src="./music.js?v=1" defer></script>
+  <link rel="icon" href="./favicon.svg?v=11" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css?v=11">
+  <link rel="stylesheet" href="./portfolio.css?v=11">
+  <link rel="stylesheet" href="./scenes.css?v=11">
+  <link rel="stylesheet" href="./music.css?v=11">
+  <script src="./app.js?v=11" defer></script>
+  <script src="./interactions.js?v=11" defer></script>
+  <script src="./scenes.js?v=11" defer></script>
+  <script src="./music.js?v=11" defer></script>
 </head>
 <body class="scene-golden" data-scene="mg-gold">
-  <div class="scene-world" aria-hidden="true"><div id="scene-poster" class="scene-poster"></div><canvas id="scene-canvas" width="480" height="270"></canvas><video id="scene-video" muted loop playsinline preload="none"></video><div class="scene-shade"></div><div class="scanlines" id="scanline-layer"></div></div>
+  <div class="scene-world" aria-hidden="true"><div id="scene-poster" class="scene-poster"></div><video id="scene-video" muted loop playsinline preload="none"></video><div class="scene-shade"></div><div class="scanlines" id="scanline-layer"></div></div>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
-    <a class="wordmark" href="#home" aria-label="Ramesh Vawadra home">ramesh<span aria-hidden="true">.</span></a>
-    <div class="header-right"><nav aria-label="Main navigation"><a href="#home" aria-current="location">Main</a><a href="#about">About Me</a><a href="#projects">Projects</a></nav><div class="header-tools" hidden><button id="theme-toggle" class="utility-button" type="button" aria-pressed="true" aria-label="Switch to light panels"><span aria-hidden="true">◐</span></button><button id="quick-open" class="utility-button quick-button" type="button" aria-haspopup="dialog" aria-controls="quick-menu"><span aria-hidden="true">⌘</span><span class="quick-word">Quick menu</span></button></div></div>
+    <div class="header-right"><nav aria-label="Main navigation"><a href="#home" aria-current="location">Main</a><a href="#about">About Me</a><a href="#projects">Projects</a></nav><div class="header-tools" hidden><button id="theme-toggle" class="utility-button" type="button" aria-pressed="true" aria-label="Switch to light panels"><span aria-hidden="true">◐</span></button><button id="quick-open" class="utility-button quick-button" type="button" aria-haspopup="dialog" aria-controls="quick-menu">Menu</button></div></div>
   </header>
   <div class="reading-progress" aria-hidden="true" hidden><span id="reading-fill"></span></div>
   <main id="main">
     <section class="home section-shell" id="home" aria-labelledby="hero-title">
       <div class="home-content">
-        <p class="pixel-kicker">ramesh.exe / after hours</p>
-        <h1 id="hero-title">Hi, I'm Ramesh<span class="pixel-cursor" aria-hidden="true">_</span></h1>
+        <h1 id="hero-title">Hi, I'm Ramesh.</h1>
         <div class="intro-rule" aria-hidden="true"></div>
         <div class="intro-copy">
           <p>I'm a <a href="#about">Firmware Developer</a> working at the intersection of hardware and software.</p>
@@ -76,10 +73,18 @@
       </div>
     </section>
   </main>
-  <footer class="site-footer section-shell"><span>Ramesh Vawadra <span aria-hidden="true">·</span> Personal portfolio</span><a href="#home">Back to top <span aria-hidden="true">↑</span></a></footer>
-  <dialog class="quick-menu" id="quick-menu" aria-labelledby="quick-title"><div class="quick-heading"><h2 id="quick-title">Where to?</h2><button id="quick-close" type="button" class="utility-button" aria-label="Close quick menu">×</button></div><label class="sr-only" for="quick-search">Search sections, projects, and actions</label><input id="quick-search" type="search" placeholder="Search sections, projects, actions…" autocomplete="off" aria-describedby="quick-hint"><p id="quick-hint" class="quick-hint">Type to filter. ↓ for results, Tab to move, Enter to select, Esc to close.</p><div class="quick-results" id="quick-results"></div><p id="quick-empty" class="quick-empty" role="status" hidden>No matches. Try “about”, “sensor”, or “theme”.</p><div class="quick-footer"><span>Open anytime with <kbd>⌘ / Ctrl</kbd> + <kbd>K</kbd></span><span>One page. No detours.</span></div></dialog>
-  <aside class="scene-controls" aria-label="Background controls" hidden><div class="scene-selector"><label for="scene-select">background</label><select id="scene-select"><optgroup label="Night scenes"><option value="cafe">01 / rainy café</option><option value="train">02 / night train</option><option value="desk">03 / late-night desk</option></optgroup><optgroup label="Warm light"><option value="sunrise">04 / sunrise café</option><option value="sunset">05 / sunset train</option><option value="golden">06 / golden-hour desk</option></optgroup><optgroup label="Bengaluru after dark"><option value="mg-road">07 / MG Road Metro</option><option value="kr-market">08 / KR Market</option><option value="lalbagh">09 / Lalbagh Glass House</option></optgroup><optgroup label="Bengaluru golden hour"><option value="mg-gold" selected>10 / MG Road · golden hour</option><option value="market-gold">11 / KR Market · golden hour</option><option value="lalbagh-gold">12 / Lalbagh · golden hour</option></optgroup></select></div><button id="scene-prev" type="button" aria-label="Previous background">←</button><button id="scene-next" type="button" aria-label="Next background">→</button><button class="motion-control" id="motion-toggle" type="button" aria-pressed="false"><span id="motion-label">play loop</span></button><button id="scanline-toggle" type="button" aria-pressed="true">scanlines</button><button id="focus-toggle" type="button" aria-pressed="false">focus</button><span class="scene-feedback" id="scene-status" role="status">MG Road · golden hour / paused</span></aside>
-  <aside class="music-player" aria-label="Background music player" hidden><button id="music-toggle" type="button" aria-pressed="false" aria-label="Play background music"><span id="music-icon" aria-hidden="true">▶</span><span id="music-label">Play lo-fi</span></button><span class="music-track">Quiet Workbench <span>original · 4 min</span></span><label class="music-volume" for="music-volume">Volume <input id="music-volume" type="range" min="0" max="35" value="12" step="1" aria-valuetext="12 percent"><output id="music-volume-value" for="music-volume">12%</output></label><span class="music-status" id="music-status" role="status">Sound off · loads on play</span></aside>
+  <dialog class="quick-menu" id="quick-menu" aria-labelledby="quick-title">
+    <div class="quick-heading"><h2 id="quick-title">Explore & relax</h2><button id="quick-close" type="button" class="utility-button" aria-label="Close menu">×</button></div>
+    <label class="sr-only" for="quick-search">Search sections, projects, and actions</label><input id="quick-search" type="search" placeholder="Find a section or project…" autocomplete="off" aria-describedby="quick-hint">
+    <p id="quick-hint" class="quick-hint">Type to search. Use Tab or arrow keys, Enter to select, Esc to close. Shortcut: ⌘ / Ctrl + K.</p>
+    <div class="quick-results" id="quick-results"></div><p id="quick-empty" class="quick-empty" role="status" hidden>No matches. Try “about” or “sensor”.</p>
+    <div class="scene-settings" role="group" aria-label="Background display settings"><h3>Background settings</h3><button id="motion-toggle" type="button" aria-pressed="false"><span id="motion-label">Play background motion</span></button><button id="scanline-toggle" type="button" aria-pressed="true">Scanlines</button><button id="focus-toggle" type="button" aria-pressed="false">Dim background</button></div>
+  </dialog>
+  <aside class="player-dock scene-controls music-player" aria-label="Music and background controls" hidden>
+    <div class="dock-music"><button id="music-toggle" type="button" aria-pressed="false" aria-label="Play background music"><span id="music-icon" aria-hidden="true">▶</span><span id="music-label">Play</span></button><label class="music-volume" for="music-volume">Volume <input id="music-volume" type="range" min="0" max="35" value="12" step="1" aria-valuetext="12 percent"><output id="music-volume-value" for="music-volume">12%</output></label></div>
+    <div class="dock-area"><span id="area-name">10 · MG Road</span><button id="change-area" type="button" aria-label="Change area. Current area: 10, MG Road">Change area</button></div>
+    <span class="sr-only" id="music-status" role="status">Sound off. Loads on Play.</span><span class="sr-only" id="scene-status" role="status">MG Road · golden hour / paused</span>
+  </aside>
   <audio id="background-music" preload="none" loop></audio>
   <noscript><p class="noscript-note">The portfolio and project links work without JavaScript. Click a project to read more. The MG Road golden-hour background stays still.</p></noscript>
 </body>

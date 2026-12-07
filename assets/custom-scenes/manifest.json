@@ -40,5 +40,19 @@
     "mp4": "scenes/lalbagh-glass-house.mp4",
     "poster": "scenes/lalbagh-glass-house-poster.webp",
     "gif": "scenes/lalbagh-glass-house.gif"
+  },
+  {
+    "id": "vidhana-soudha",
+    "name": "Vidhana Soudha",
+    "motion": "Supplied pixel-art sunflare loop",
+    "width": 640,
+    "height": 360,
+    "durationSeconds": 3,
+    "fps": 10,
+    "audio": false,
+    "webm": "scenes/vidhana-soudha.webm",
+    "poster": "scenes/vidhana-soudha-poster.webp",
+    "gif": "scenes/vidhana-soudha.gif",
+    "bakedScanlines": true
   }
 ]

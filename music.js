@@ -33,7 +33,7 @@
     button.setAttribute('aria-pressed', String(wanted));
     button.setAttribute('aria-label', wanted ? 'Pause background music' : 'Play background music');
     icon.textContent = wanted ? 'Ⅱ' : '▶';
-    label.textContent = pending ? 'Loading…' : wanted ? 'Pause lo-fi' : 'Play lo-fi';
+    label.textContent = pending ? 'Loading…' : wanted ? 'Pause' : 'Play';
     status.textContent = message || (pending ? 'Loading local track…' : wanted ? 'Playing · soft volume' : 'Sound off');
   }
   function pause(immediate = false, message = 'Paused') {
@@ -100,7 +100,7 @@
   window.addEventListener('pagehide', () => pause(true, 'Sound off'));
   const sceneControls = document.querySelector('.scene-controls');
   function fitControls() {
-    document.documentElement.style.setProperty('--scene-controls-height', `${Math.ceil(sceneControls.getBoundingClientRect().height)}px`);
+    document.documentElement.style.setProperty('--dock-height', `${Math.ceil(sceneControls.getBoundingClientRect().height)}px`);
   }
   if ('ResizeObserver' in window) new ResizeObserver(fitControls).observe(sceneControls);
   window.addEventListener('resize', fitControls);

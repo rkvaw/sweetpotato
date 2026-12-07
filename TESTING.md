@@ -1,30 +1,21 @@
-# Verification — supplied GIF/video integration
+# Verification — four-area edition
 
-Browser tests run only against an isolated localhost server and Chromium. No shared data is written.
+The isolated Chromium suite covers:
 
-## Supplied backgrounds
+- Areas 10–13: one Change area button cycles MG Road, KR Market, Lalbagh, Vidhana Soudha and wraps back.
+- One bottom dock with Play/Pause and Volume; no background arrows/dropdown, music title, wordmark, after-hours label, or footer.
+- Larger system sans-serif page/UI fonts, higher-contrast navigation, and 44 px controls.
+- Silent supplied videos, poster-first loading, real pause/resume, rapid scene changes, and reduced-motion stills.
+- Four-minute local music, volume/mute, real-click and keyboard playback, pause/resume playhead, and background-tab pause without automatic resume.
+- Same-page navigation, menu search/shortcut/focus return, project filters, contribution expansion, light/dark reading panels, and text-only terminal commands.
+- Responsive layouts at 320, 375, 390, 540, 600, 768, 1024, 1440, and 1920 px: no horizontal page overflow, dock in viewport, visible menu, and readable font sizes.
+- Native project details and supplied default poster without JavaScript.
+- No JavaScript exceptions, HTTP failures, or third-party runtime requests in the successful run.
 
-- The uploaded ZIP has three scenes with WebM, MP4, poster, and GIF files. All 14 copied asset/document files were hash-checked against the upload.
-- Each WebM was checked with ffprobe: silent VP9 video, 1280×720, 12 fps, yuv420p, limited/TV colour range, four-second duration.
-- Chromium decoded and played each of the three supplied WebMs. Pause stops the playhead, and keyboard Play resumes it.
-- No GIF, video, or large golden-hour atlas is downloaded before the first explicit background Play request. Initial display uses the supplied poster.
-- Scene switching removes the old video's sources. Rapid selection uses the final choice; rejected playback preserves a still poster and retry control.
-- Reduced-motion mode disables animation, shows a still, and does not automatically restart it.
-- The site uses the supplied videos directly, not re-encoded copies. The included MP4 alternate is provided as a browser fallback; Safari/MP4 playback has not been verified here (the local ffprobe H.264 decoder was unavailable).
-- Original GIF copies are preserved separately for reuse; the site does not render them as unpausable backgrounds.
+Desktop/mobile, menu, and Vidhana Soudha screenshots were visually reviewed. The previous supplied area assets and existing audio were preserved. The added GIF was hash-checked against the attachment and converted into a 640×360, three-second, silent VP9 WebM with TV colour range, verified with ffprobe. Chromium decoded and played area 13 with the existing pause control. Its original GIF is included; baked scanlines cannot be removed by the site's optional overlay toggle. Area 13 has WebM only, with a still poster fallback if the browser cannot play it.
 
-## Regression checks
+A first test attempt reached all interactive/layout checks but stalled in the test harness's no-JavaScript wait. The harness was corrected to use native browser events in that case and the complete suite was re-run. The website code was not the source of that timeout.
 
-- Twelve choices: nine original atlas backgrounds plus three updated supplied golden-hour scenes.
-- One-page sections, semantic landmarks, unique IDs, anchor targets, safe links, and exclusion checks for internal material.
-- Keyboard controls, current-section navigation, project filtering/expansion, scanline toggle, focus dimming, light/dark reading panels, quick-menu focus and search, and text-only bounded terminal.
-- Music remains locally hosted, off on entry, loaded on request, with real-click/keyboard playback, volume readout, pause/resume, background-tab stop, and blocked-playback feedback.
-- Responsive widths 320, 375, 390, 540, 768, 820, 1024, 1440, 1920 px, without horizontal overflow.
-- Native project panels and supplied MG Road poster remain available without JavaScript.
-- Runtime requests stay same-origin, with no HTTP failures or JavaScript exceptions in the successful run.
+This is Chromium testing, not exhaustive cross-browser/accessibility certification or a physical low-end-phone performance test. MP4/Safari fallback is included but unverified here. Music taste was not human-auditioned; no blanket privacy/copyright guarantee is claimed.
 
-Screenshots of desktop/mobile, supplied scene posters, reading panels, menu, and terminal were visually reviewed. The original music file, music-player JavaScript/CSS, and existing scene assets were preserved unchanged against the input package.
-
-This is Chromium testing, not exhaustive cross-browser or accessibility certification. Musical taste is not human-auditioned here. No privacy/copyright guarantee is claimed.
-
-Run `node tests/browser.mjs` with Node.js 22+ and local Chromium; `test-results/report.json` records the current result and check count. No npm packages or build step are needed to run the website.
+Run `node tests/browser.mjs` using Node.js 22+ and Chromium. Tests make only localhost requests, close their server/browser, and put results under ignored `test-results/`. Both browser.mjs and ui-checks.mjs are included.
