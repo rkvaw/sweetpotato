@@ -1,65 +1,71 @@
-# Personal portfolio — five-area edition
+# Paper-journal portfolio — complete site
 
-One scrolling page: Main, About Me, Projects. The cleaner layout is unchanged: larger system sans-serif text, visible navigation, no wordmark/after-hours label/footer, and one bottom dock with Play/Pause, Volume, and Change area.
+A complete one-page personal portfolio for Ramesh Vawadra. Main, About Me, and Projects are sections on the same page, not separate routes. Warm cream paper, small clean text, serif headings, original supplied scenes, and a small music player in the upper-right of the main section.
 
-## Background rotation
+The postcard-making tool was removed as requested. There is no form, guestbook, terminal, top-left logo, or separate footer. The scene frame looks like a paper photograph; it is decorative, not a download tool.
 
-10. MG Road golden hour
-11. KR Market golden hour
-12. Lalbagh golden hour
-13. Vidhana Soudha sunflare
-14. Vashi Station — slower front-plaza loop
+## Upload to your existing site
 
-The single Change area button rotates through the list and returns to 10. There are no left/right arrows or dropdown.
+1. Download and unzip this package.
+2. Open `https://github.com/rkvaw/sweetpotato` and switch to **petsite**.
+3. Choose **Add file → Upload files**.
+4. Drag the contents **inside** the extracted `sweetpotato` folder, not the ZIP or the enclosing folder. Keep the `assets` folder and its subfolders intact.
+5. Commit directly to petsite with a message such as `Switch to the complete paper-journal portfolio`.
+6. Your existing GitHub Pages source will rebuild from petsite. Check the Pages deployment under Actions.
+7. Visit `https://rkvaw.github.io/sweetpotato/`. On Mac, force-refresh with Command+Shift+R if it shows the previous layout.
 
-## Vashi assets
+No new Pages configuration, merge to main, terminal, password sharing, install, or build is needed. The agent has not modified the repository or live site.
 
-The attached `vashi-station-front-slow-crt.zip` supplies the new artwork and animations. No new scene was generated. The files were copied without changing their bytes, using shorter filenames:
+### Important files
 
-- `assets/custom-scenes/scenes/vashi-station-crt.webm` — supplied silent 1280×720, 20 fps, 6.75-second CRT loop, about 2.6 MB.
-- `vashi-station-crt.mp4` — supplied MP4 alternative.
-- `vashi-station-clean.webm` — supplied video without CRT effects, about 2.3 MB.
-- `vashi-station-poster.webp` — supplied still image, about 221 KB.
-- `vashi-station.gif` — original supplied 640×360 shareable GIF, about 3.9 MB; not used for site playback.
+- `index.html` — all three sections, actual résumé-based content, music and scene controls.
+- `journal.css` — full responsive paper-journal design.
+- `app.js` — current-section highlighting and project filters.
+- `scenes.js` — five selectable supplied scene videos, pause and CRT control.
+- `music.js` — audio play/pause, quiet volume, fades and tab-hide handling.
+- `assets/custom-scenes/scenes/` — all scene videos and still posters used by this version.
+- `assets/audio/quiet-workbench.mp3` — the existing original four-minute music track.
+- `assets/fonts/` — local open-source heading font and its licence notice.
 
-The package's source notes are preserved as `assets/custom-scenes/vashi-source.md` and `vashi-source-manifest.json`. Their original relative paths refer to the attached source ZIP; the live filenames are recorded in `assets/custom-scenes/manifest.json`.
+This ZIP contains the full runtime site, not just changed files. Original large GIF copies, previous unused scene files, and the rejected postcard tool are not needed to run it and are not bundled. The supplied video/poster bytes are preserved. Older uploaded files may remain in GitHub without affecting this version; only the paths referenced by index.html and the current scripts load.
 
-Only the poster loads when Vashi is selected while motion is off. Native video loads only after motion has been explicitly enabled. Videos stay silent; the music player is independent.
+The versioned asset URLs use `?v=14` to avoid cached code from previous editions.
 
-Menu → Scanlines switches between Vashi's supplied CRT and clean WebM videos. Our extra scanline overlay is suppressed for this area to avoid double scanlines. Changing CRT mode restarts that area's video from the beginning. If motion is off, its clean poster stays visible. Other areas retain the previous overlay behaviour; Vidhana Soudha has scanlines baked into the supplied GIF/video that cannot be removed by our overlay toggle.
+## Content
 
-Menu → Play background motion enables the loop; the same setting pauses it. Reduced-motion preferences force a still image. Backgrounding a tab pauses scene playback. Unsupported video browsers keep a still poster and a retry control. Vashi CRT has the supplied MP4 alternative; Vashi clean and Vidhana Soudha use WebM only.
+- Main: personal introduction, role, clear links and a rotating supplied scene.
+- About Me: bio, toolkit, selected previous experience and education.
+- Projects: four résumé-based experience summaries with expandable contributions and filters.
+- Contact: the supplied personal GitHub profile; no invented email, phone, contact form or résumé download.
 
-## Music and privacy
+Meta-related roles, internal technical details, company code, credentials and raw résumé screenshots are excluded. Project summaries describe experience; they are not presented as open-source product code. Review the public wording before uploading.
 
-The original four-minute music file and player are unchanged. Sound remains off on entry and downloads only after Play, with quiet initial volume and gentle fades. Leaving the tab pauses music; returning does not automatically resume it. No stock music, streaming embeds, external scripts, analytics, cookies, microphone access, or persistent storage are added. The hosting provider still receives ordinary asset requests.
+## Audio and scenery
 
-The résumé content and previous exclusions remain. No company source code/internal information, credentials, phone/email fields, or raw résumé images are in this package. Supplied artwork is used as user-provided material; no blanket copyright/privacy guarantee is claimed.
+Music and scene animation start **off**. Visitors can play them independently. Only the current still poster is downloaded initially; audio and video are requested after an explicit Play click. The music player is in the upper-right of Main, not fixed across the page. It has Play/Pause and a quiet volume slider, with no visible track title. It stops when the tab is hidden and does not resume automatically.
 
-## Upload the update
+The five supplied areas are 10 MG Road, 11 KR Market, 12 Lalbagh, 13 Vidhana Soudha, and 14 Vashi Station. Change area cycles them in the framed scene. Play scene enables the silent loop. Reduced-motion preferences force still scenery.
 
-The agent has not pushed or changed your live repository.
+Vashi has supplied clean and CRT versions; CRT switches them. Vidhana Soudha has scanlines already baked into the supplied image. The other scenes use a subtle optional overlay. Existing supplied artwork and the original track are unchanged. Browser codec differences may leave a still poster if a video is unavailable; Vidhana Soudha/clean Vashi have WebM only, with no promised Safari fallback.
 
-1. Extract the ZIP and upload the contents inside `sweetpotato` to the root of **petsite**, replacing matching files.
-2. Include the new Vashi files under `assets/custom-scenes/`, preserving their paths.
-3. Replace `scenes.js`, `interactions.js`, `index.html`, and the updated manifest/docs. The rest of the site can be uploaded together without changing the audio.
-4. Commit to petsite. GitHub Pages will rebuild from its configured source. No main or Pages-settings changes are needed.
-5. Force-refresh with Command+Shift+R on Mac if the old version is cached.
+The music is an original synthesised draft from tones/noise, not a copied recording. Its provenance is in assets/audio/README.md. Listen before publishing; no legal clearance or zero-data-collection guarantee is claimed. Ordinary hosting requests still reach the provider. No external music embeds, analytics, cookies, persistent storage or microphone access are used.
 
-Code asset URLs use `?v=12`. Old unused files from earlier uploads are not loaded by this edition. Do not upload the ZIP itself as the website.
+## Local preview
 
-## Local preview and tests
+Optional, if you want to view it before uploading:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000. No build or dependencies needed to run the site. Relative paths work under `/sweetpotato/`.
+Run from the extracted sweetpotato folder and open http://127.0.0.1:8000. Relative paths work under the GitHub Pages `/sweetpotato/` path.
+
+## Verification
+
+Tests are in tests/browser.mjs and tests/ui-checks.mjs. Run with Node.js 22+ and Chromium (`CHROME_BIN` can name its location):
 
 ```sh
 node tests/browser.mjs
 ```
 
-Requires Node.js 22+ and a local Chromium binary; no npm packages. Tests run only on localhost, close the server/browser, and write into ignored `test-results/`. Both `browser.mjs` and `ui-checks.mjs` are included. See TESTING.md for coverage and limitations.
-
-Further supplied scenes can be appended to the `areas` list in `scenes.js`. The one Change area button automatically cycles the updated list.
+No npm dependencies. Tests use an isolated localhost server and close it and the browser. Test screenshots/reports go under the ignored test-results directory. See TESTING.md for results and limitations.

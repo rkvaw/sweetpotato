@@ -98,12 +98,5 @@
     if (document.hidden && (wanted || !audio.paused)) pause(true, 'Paused while away · press Play to resume');
   });
   window.addEventListener('pagehide', () => pause(true, 'Sound off'));
-  const sceneControls = document.querySelector('.scene-controls');
-  function fitControls() {
-    document.documentElement.style.setProperty('--dock-height', `${Math.ceil(sceneControls.getBoundingClientRect().height)}px`);
-  }
-  if ('ResizeObserver' in window) new ResizeObserver(fitControls).observe(sceneControls);
-  window.addEventListener('resize', fitControls);
-  fitControls();
   document.querySelector('.music-player').hidden = false;
 })();

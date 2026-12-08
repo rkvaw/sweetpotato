@@ -12,7 +12,7 @@ const out = resolve(root, 'test-results');
 await mkdir(out, { recursive: true });
 const checks = [], errors = [], requests = [], httpErrors = [];
 const report = (name) => { checks.push(name); console.log('PASS ' + name); };
-const mime = { '.html':'text/html', '.css':'text/css', '.js':'application/javascript', '.svg':'image/svg+xml', '.webp':'image/webp', '.gif':'image/gif', '.mp3':'audio/mpeg', '.webm':'video/webm', '.mp4':'video/mp4' };
+const mime = { '.html':'text/html', '.css':'text/css', '.js':'application/javascript', '.svg':'image/svg+xml', '.webp':'image/webp', '.gif':'image/gif', '.mp3':'audio/mpeg', '.webm':'video/webm', '.mp4':'video/mp4', '.ttf':'font/ttf' };
 const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname;

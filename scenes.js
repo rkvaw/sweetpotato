@@ -28,7 +28,7 @@
   function sync() {
     play.disabled = reduced.matches;
     play.setAttribute('aria-pressed', String(running));
-    label.textContent = reduced.matches ? 'Motion reduced' : pending ? 'Loading motion…' : running ? 'Pause background motion' : 'Play background motion';
+    label.textContent = reduced.matches ? 'Motion reduced' : pending ? 'Loading scene…' : running ? 'Pause scene' : 'Play scene';
     status.textContent = `${current().name} / ${pending ? 'loading' : running ? 'playing' : 'paused'}`;
     if (!running || reduced.matches || document.hidden) video.pause();
   }
@@ -101,11 +101,6 @@
       if (running) start(); else sync();
     }
   });
-  document.getElementById('focus-toggle').addEventListener('click', event => {
-    const on = event.currentTarget.getAttribute('aria-pressed') !== 'true';
-    event.currentTarget.setAttribute('aria-pressed', String(on));
-    document.body.classList.toggle('scene-focus', on);
-  });
   reduced.addEventListener('change', () => {
     if (reduced.matches) { running = false; playAttempt++; pending = false; video.pause(); video.style.opacity = '0'; }
     sync();
@@ -115,6 +110,6 @@
     else if (running && !reduced.matches) start(); else sync();
   });
   window.addEventListener('pagehide', () => { running = false; playAttempt++; pending = false; video.pause(); sync(); });
-  document.querySelector('.player-dock').hidden = false;
+  document.querySelector('.scene-controls').hidden = false;
   showArea();
 })();
