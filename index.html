@@ -6,18 +6,18 @@
   <meta name="theme-color" content="#f6f2e9">
   <meta name="description" content="Ramesh Vawadra — firmware developer. A personal portfolio with selected projects, experience, and quiet pixel-art scenes.">
   <title>Ramesh Vawadra — A personal journal</title>
-  <link rel="icon" href="./favicon.svg?v=14" type="image/svg+xml">
-  <link rel="stylesheet" href="./journal.css?v=14">
-  <script src="./app.js?v=14" defer></script>
-  <script src="./scenes.js?v=14" defer></script>
-  <script src="./music.js?v=14" defer></script>
+  <link rel="icon" href="./favicon.svg?v=16" type="image/svg+xml">
+  <link rel="stylesheet" href="./journal.css?v=16">
+  <script src="./app.js?v=16" defer></script>
+  <script src="./scenes.js?v=16" defer></script>
+  <script src="./music.js?v=16" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header"><nav aria-label="Main navigation"><a href="#home" aria-current="location">Main</a><span aria-hidden="true">/</span><a href="#about">About Me</a><span aria-hidden="true">/</span><a href="#projects">Projects</a></nav></header>
   <main id="main">
     <section class="home section-shell" id="home" aria-labelledby="hero-title">
-      <div class="home-topline"><span class="edition-note">A personal journal · no. 01</span><aside class="music-player" aria-label="Background music player" hidden><button id="music-toggle" type="button" aria-pressed="false" aria-label="Play background music"><span id="music-icon" aria-hidden="true">▶</span><span id="music-label">Play</span></button><label class="music-volume" for="music-volume"><span class="sr-only">Music volume</span><span aria-hidden="true">♫</span><input id="music-volume" type="range" min="0" max="35" value="12" step="1" aria-valuetext="12 percent"><output class="sr-only" id="music-volume-value" for="music-volume">12%</output></label><span class="sr-only" id="music-status" role="status">Sound off. Loads on Play.</span></aside></div>
+      <div class="home-topline"><span class="edition-note">A personal journal · no. 01</span><aside class="music-player" aria-label="Background music player" hidden><button id="music-toggle" type="button" aria-pressed="false" aria-label="Play background music"><span id="music-icon" aria-hidden="true">▶</span><span id="music-label">Play</span></button><label class="music-volume" for="music-volume"><span class="sr-only">Music volume</span><span aria-hidden="true">♫</span><input id="music-volume" type="range" min="0" max="35" value="3" step="1" aria-valuetext="3 percent"><output class="sr-only" id="music-volume-value" for="music-volume">3%</output></label><span class="sr-only" id="music-status" role="status">Trying quiet playback at 3%. Press Play if your browser blocks autoplay.</span></aside></div>
       <div class="journal-spread">
         <div class="home-content"><p class="margin-note">a few things about me —</p><h1 id="hero-title">Ramesh Vawadra<span>.</span></h1><p class="role">Firmware developer</p><div class="intro-copy"><p>I build and debug the software inside devices. A little hardware, a little code, and a lot of curiosity.</p><p>I like making complex systems feel a little more straightforward.</p></div><div class="intro-links"><a href="#about">About me <span aria-hidden="true">↗</span></a><a href="#projects">Selected projects <span aria-hidden="true">↗</span></a><a href="https://github.com/rkvaw" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></div></div>
         <div class="scene-column"><figure class="scene-postcard"><div class="paper-tape" aria-hidden="true"></div><div class="scene-world" aria-hidden="true"><div id="scene-poster" class="scene-poster"></div><video id="scene-video" muted loop playsinline preload="none"></video><div class="scanlines" id="scanline-layer" hidden></div></div><figcaption><span class="scene-caption">a quiet moment, somewhere in between.</span><span id="area-name">10 · MG Road</span></figcaption></figure><div class="scene-controls" aria-label="Scene controls" hidden><button id="change-area" type="button">Change area <span aria-hidden="true">↻</span></button><span class="scene-divider" aria-hidden="true">·</span><button id="motion-toggle" type="button" aria-pressed="false"><span id="motion-label">Play scene</span></button><button id="scanline-toggle" class="scanline-control" type="button" aria-pressed="false">CRT</button><span class="sr-only" id="scene-status" role="status">MG Road / paused</span></div></div>

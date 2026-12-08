@@ -7,7 +7,9 @@ The isolated Chromium suite covers:
 - Cream-paper design, local serif font loading, small clean body text, and compact upper-right music player.
 - One-page sections, résumé content, exclusions, unique IDs, valid anchors, and safe external links.
 - Accessible native controls and keyboard skip link.
-- No music, video, or GIF download before the visitor requests playback.
+- Quiet autoplay is attempted once at 3%. Isolated browser runs verify both an allowed-autoplay policy and a policy that requires a user gesture; blocked autoplay leaves a working Play button and message.
+- The selected muted scene autoplays on entry, including when audible music autoplay is blocked. Pause scene freezes its playhead. Only the active video is requested; original GIFs are not fetched.
+- Entry with reduced-motion uses only a poster, with no video sources. Turning off the preference does not automatically resume animation. Reload starts scene autoplay again under normal motion preferences.
 - Actual audio play, volume/mute, pause/resume, keyboard operation, and stop when tab is hidden.
 - All five supplied scene videos play/pause inside the frame; Change area cycles them and wraps.
 - Vashi clean/CRT variants and reduced-motion stills.

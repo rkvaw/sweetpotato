@@ -28,7 +28,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const profile = await mkdtemp(resolve(tmpdir(), 'portfolio-chrome-'));
 let chrome, socket, send, timer;
 try {
-  chrome = spawn(process.env.CHROME_BIN || '/usr/bin/chromium-browser', ['--headless','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--disable-default-apps','--disable-domain-reliability','--disable-features=MediaRouter','--password-store=basic','about:blank'], { stdio:['ignore','ignore','pipe'] });
+  chrome = spawn(process.env.CHROME_BIN || '/usr/bin/chromium-browser', ['--headless',process.env.TEST_AUTOPLAY === 'allow' ? '--autoplay-policy=no-user-gesture-required' : '--autoplay-policy=document-user-activation-required','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--disable-default-apps','--disable-domain-reliability','--disable-features=MediaRouter','--password-store=basic','about:blank'], { stdio:['ignore','ignore','pipe'] });
   let log = '';
   const endpoint = await new Promise((done, reject) => {
     const timeout = setTimeout(() => reject(new Error('Chromium startup timed out')), 20000);

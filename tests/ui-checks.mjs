@@ -22,14 +22,37 @@ export async function runChecks(t) {
   const ax=await send('Accessibility.getFullAXTree');
   assert.equal(ax.nodes.filter(x=>!x.ignored&&['button','slider','combobox'].includes(x.role?.value)&&!x.name?.value).length,0);
   report('Keyboard skip link, safe external links, and accessible controls');
-  assert.ok(!requests.some(x=>/\.(mp3|gif|webm|mp4)($|\?)/.test(x)));
-  assert.equal(await E('document.getElementById("background-music").hasAttribute("src")'),false);
-  report('No audio, GIF, or video downloads on initial page load');
+  await until('!document.getElementById("scene-video").paused && document.getElementById("scene-video").currentTime>.15 && document.querySelector(".scene-world").dataset.renderer === "video"');
+  assert.equal(await E('document.getElementById("scene-video").muted'),true);
+  assert.equal(await E('document.getElementById("motion-label").textContent'),'Pause scene');
+  assert.equal(await E('document.getElementById("scene-video").loop'),true);
+  assert.ok(!requests.some(x=>/\.gif($|\?)/.test(x)));
+  await E('document.getElementById("motion-toggle").click()');
+  const entryPosition=await E('document.getElementById("scene-video").currentTime'); await delay(120);
+  assert.equal(await E('document.getElementById("scene-video").currentTime'),entryPosition);
+  report('Muted scene autoplays on entry and Pause stops the playhead');
+  await until('document.getElementById("music-toggle").dataset.autoplay === "settled"');
+  assert.equal(await E('document.getElementById("music-volume").value'),'3');
+  assert.equal(await E('document.getElementById("music-volume").getAttribute("aria-valuetext")'),'3 percent');
+  assert.ok(await E('document.getElementById("background-music").paused || Math.abs(document.getElementById("background-music").volume - .03) < .00001'));
+  if (process.env.TEST_AUTOPLAY === 'allow') {
+    await until('!document.getElementById("background-music").paused && document.getElementById("background-music").currentTime>.15');
+    assert.equal(await E('document.getElementById("music-toggle").getAttribute("aria-pressed")'),'true');
+    await click('music-toggle'); await delay(450);
+    assert.equal(await E('document.getElementById("background-music").paused'),true);
+    report('When permitted, autoplay starts at 3% and the Pause button works');
+  } else {
+    assert.equal(await E('document.getElementById("background-music").paused'),true);
+    assert.equal(await E('document.getElementById("music-toggle").getAttribute("aria-pressed")'),'false');
+    assert.ok(await E('document.getElementById("music-status").textContent.includes("Autoplay blocked")'));
+    report('Blocked autoplay returns to Play with a clear message at 3%');
+  }
+  report('Only the selected scene video loads automatically; original GIFs are not fetched');
   await click('music-toggle'); await until('!document.getElementById("background-music").paused && document.getElementById("background-music").currentTime>.15 && document.getElementById("music-status").textContent.startsWith("Playing")');
   assert.ok(await E('Math.abs(document.getElementById("background-music").duration-240)<1'));
   await E('document.getElementById("music-volume").value="0"; document.getElementById("music-volume").dispatchEvent(new Event("input"))');
   assert.equal(await E('document.getElementById("music-volume-value").textContent'),'0%');
-  await E('document.getElementById("music-volume").value="12"; document.getElementById("music-volume").dispatchEvent(new Event("input"))');
+  await E('document.getElementById("music-volume").value="3"; document.getElementById("music-volume").dispatchEvent(new Event("input"))');
   await click('music-toggle'); await delay(450);
   assert.equal(await E('document.getElementById("background-music").paused'),true);
   const pos=await E('document.getElementById("background-music").currentTime'); await delay(100);
@@ -40,6 +63,10 @@ export async function runChecks(t) {
   await send('Page.setWebLifecycleState',{state:'frozen'}); await send('Page.setWebLifecycleState',{state:'active'}); await send('Page.bringToFront'); await settle();
   assert.equal(await E('document.getElementById("background-music").paused'),true); await send('Target.closeTarget',{targetId:target.targetId},true);
   report('Real music playback, volume/mute, pause, keyboard resume, and tab-hidden stop');
+  // Initial autoplay was paused earlier; preserve that setting for scene-by-scene tests.
+  if (await E('document.getElementById("motion-toggle").getAttribute("aria-pressed") === "true"')) {
+    await E('document.getElementById("motion-toggle").click()');
+  }
   for(const [id,label] of [['market-gold','11 · KR Market'],['lalbagh-gold','12 · Lalbagh'],['vidhana-soudha','13 · Vidhana Soudha'],['vashi-station','14 · Vashi Station'],['mg-gold','10 · MG Road']]) {
     await E('document.getElementById("change-area").click()'); await until(`document.querySelector('.scene-world').dataset.ready==='${id}'`);
     assert.equal(await E('document.getElementById("area-name").textContent'),label);
@@ -65,6 +92,15 @@ export async function runChecks(t) {
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]}); await settle();
   assert.equal(await E('document.getElementById("scene-video").paused'),true);
   report('Reduced-motion forces still scenery and never automatically restarts');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await navigate();
+  assert.equal(await E('document.getElementById("scene-video").childElementCount'),0);
+  assert.equal(await E('document.getElementById("scene-video").paused'),true);
+  assert.equal(await E('document.getElementById("motion-toggle").disabled'),true);
+  assert.equal(await E('document.getElementById("motion-label").textContent'),'Motion reduced');
+  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]}); await settle();
+  assert.equal(await E('document.getElementById("scene-video").paused'),true);
+  report('Entry with reduced-motion loads a still poster, not a video, with no automatic restart');
   for(const filter of ['wearables','sensing','all']) {
     await E(`document.querySelector('[data-filter="${filter}"]').click()`);
     assert.equal(await E('[...document.querySelectorAll(".project")].filter(x=>!x.hidden).length'),filter==='all'?4:2);
@@ -95,8 +131,12 @@ export async function runChecks(t) {
   await E('document.getElementById("projects").scrollIntoView({behavior:"instant"})'); await settle(); await screenshot('projects.png');
   await viewport(390,844); await E('scrollTo({top:0,behavior:"instant"})'); await settle(); await screenshot('mobile-hero.png'); await screenshot('mobile.png',true);
   report('Actual full-site desktop/mobile, About, and Projects screenshots saved');
-  await navigate(); assert.equal(await E('document.getElementById("background-music").hasAttribute("src")'),false);
-  report('Reload keeps music off and does not persist listening state');
+  await navigate(); await until('document.getElementById("music-toggle").dataset.autoplay === "settled"');
+  assert.equal(await E('document.getElementById("music-volume").value'),'3');
+  if (process.env.TEST_AUTOPLAY !== 'allow') assert.equal(await E('document.getElementById("background-music").paused'),true);
+  await until('!document.getElementById("scene-video").paused && document.getElementById("scene-video").currentTime>.12');
+  assert.equal(await E('document.getElementById("motion-label").textContent'),'Pause scene');
+  report('Reload attempts 3% music and restarts the muted scene animation');
   await send('Emulation.setScriptExecutionDisabled',{value:true}); await navigate(false);
   await send('DOM.enable');const tree=await send('DOM.getDocument');const summary=await send('DOM.querySelector',{nodeId:tree.root.nodeId,selector:'.project-details summary'});
   await send('DOM.focus',{nodeId:summary.nodeId});

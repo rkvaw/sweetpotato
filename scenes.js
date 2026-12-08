@@ -1,5 +1,5 @@
 'use strict';
-// Three supplied golden-hour areas. Local poster first; silent video only on request.
+// Five supplied areas. Muted scene animation starts on entry unless reduced motion is enabled.
 (() => {
   const world = document.querySelector('.scene-world');
   const video = document.getElementById('scene-video');
@@ -19,7 +19,7 @@
     { id: 'vashi-station', number: 14, name: 'Vashi Station', file: 'vashi-station-crt', poster: 'vashi-station', cleanFile: 'vashi-station-clean' }
   ];
   let index = 0;
-  let running = false;
+  let running = !reduced.matches;
   let pending = false;
   let request = 0;
   let playAttempt = 0;

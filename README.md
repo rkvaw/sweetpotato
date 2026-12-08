@@ -29,7 +29,7 @@ No new Pages configuration, merge to main, terminal, password sharing, install, 
 
 This ZIP contains the full runtime site, not just changed files. Original large GIF copies, previous unused scene files, and the rejected postcard tool are not needed to run it and are not bundled. The supplied video/poster bytes are preserved. Older uploaded files may remain in GitHub without affecting this version; only the paths referenced by index.html and the current scripts load.
 
-The versioned asset URLs use `?v=14` to avoid cached code from previous editions.
+The versioned asset URLs use `?v=16` to avoid cached code from previous editions.
 
 ## Content
 
@@ -42,9 +42,13 @@ Meta-related roles, internal technical details, company code, credentials and ra
 
 ## Audio and scenery
 
-Music and scene animation start **off**. Visitors can play them independently. Only the current still poster is downloaded initially; audio and video are requested after an explicit Play click. The music player is in the upper-right of Main, not fixed across the page. It has Play/Pause and a quiet volume slider, with no visible track title. It stops when the tab is hidden and does not resume automatically.
+Music attempts to start automatically at **3% volume** on entry. Many browsers block audible autoplay, even at low volume. When blocked, the player returns to Play and announces that the visitor must click; the code does not bypass browser restrictions or repeatedly retry. This attempt can request the 2.4 MB MP3 during initial load, so audio is no longer strictly lazy. The initial attempt uses native audio without waiting on a gesture-blocked AudioContext; manually requested playback retains the gentle gain fades.
 
-The five supplied areas are 10 MG Road, 11 KR Market, 12 Lalbagh, 13 Vidhana Soudha, and 14 Vashi Station. Change area cycles them in the framed scene. Play scene enables the silent loop. Reduced-motion preferences force still scenery.
+Scene animation now **starts automatically**, muted and independent of music, when the page is visible and reduced-motion is not enabled. The selected scene's video downloads on entry; other scene videos are not preloaded. Pause scene stops it, and Change area continues the selected playback setting in the new scene. A hidden tab pauses scene work; returning resumes it only if it was playing before. If a browser rejects video playback, a still poster and Play scene fallback remain. No GIF is used for unpausable autoplay.
+
+The music player stays in the upper-right of Main, with Play/Pause and a volume slider, no track title. Music pauses when the tab is hidden and does not automatically resume on return. Reload attempts quiet music and muted scene autoplay again.
+
+The five supplied areas are 10 MG Road, 11 KR Market, 12 Lalbagh, 13 Vidhana Soudha, and 14 Vashi Station. Change area cycles them in the framed scene. Pause scene / Play scene controls the silent loop. Reduced-motion preferences force still scenery, including on initial entry; disabling that preference does not automatically restart animation.
 
 Vashi has supplied clean and CRT versions; CRT switches them. Vidhana Soudha has scanlines already baked into the supplied image. The other scenes use a subtle optional overlay. Existing supplied artwork and the original track are unchanged. Browser codec differences may leave a still poster if a video is unavailable; Vidhana Soudha/clean Vashi have WebM only, with no promised Safari fallback.
 

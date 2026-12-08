@@ -1,5 +1,6 @@
 'use strict';
-// Same-origin audio only, loaded on explicit Play. No embeds, analytics, storage, or microphone.
+// Same-origin audio. Quiet autoplay is attempted once; browser restrictions are respected.
+// No embeds, analytics, storage, microphone, or attempts to bypass autoplay policy.
 (() => {
   const audio = document.getElementById('background-music');
   const button = document.getElementById('music-toggle');
@@ -53,7 +54,7 @@
     }
     updateUI(message);
   }
-  async function play() {
+  async function play(automatic = false) {
     clearTimeout(pauseTimer);
     const token = ++attempt;
     wanted = true;
@@ -62,16 +63,19 @@
     try {
       if (!audio.hasAttribute('src')) audio.src = './assets/audio/quiet-workbench.mp3';
       else if (audio.error) audio.load();
-      if (!context && AudioContextClass) {
+      // Native audio for the initial attempt: Web Audio contexts may stay suspended
+      // without a gesture. Do not wait on such a context or fake a user click.
+      if (!automatic && !context && AudioContextClass) {
         context = new AudioContextClass();
         source = context.createMediaElementSource(audio);
         gain = context.createGain();
         gain.gain.value = 0;
+        audio.volume = 1; // Gain controls the user volume, never double-attenuate.
         source.connect(gain);
         gain.connect(context.destination);
       }
-      // Both calls happen in the click gesture, before awaiting (important on mobile).
-      const resumed = context ? context.resume() : Promise.resolve();
+      // Initial autoplay may be rejected. Manual calls remain in the Play gesture.
+      const resumed = !automatic && context ? context.resume() : Promise.resolve();
       if (!gain) audio.volume = targetVolume();
       const started = audio.play();
       await Promise.all([resumed, started]);
@@ -84,7 +88,9 @@
       updateUI();
     } catch (error) {
       if (token !== attempt) return;
-      pause(true, error.name === 'NotAllowedError' ? 'Playback blocked. Press Play to retry.' : 'Could not load music. Press Play to retry.');
+      pause(true, error.name === 'NotAllowedError' ? 'Autoplay blocked by your browser. Press Play for quiet music.' : 'Could not load music. Press Play to retry.');
+    } finally {
+      if (automatic) button.dataset.autoplay = 'settled';
     }
   }
   button.addEventListener('click', () => { if (wanted) pause(); else play(); });
@@ -99,4 +105,11 @@
   });
   window.addEventListener('pagehide', () => pause(true, 'Sound off'));
   document.querySelector('.music-player').hidden = false;
+  audio.volume = targetVolume();
+  button.dataset.autoplay = 'pending';
+  if (!document.hidden) play(true);
+  else {
+    button.dataset.autoplay = 'settled';
+    updateUI('Sound off while away. Press Play for quiet music.');
+  }
 })();
