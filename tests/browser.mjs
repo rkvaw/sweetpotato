@@ -7,6 +7,7 @@ import { dirname, resolve, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { runChecks } from './ui-checks.mjs';
+import { runCameraChecks } from './camera-checks.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(root, 'test-results');
 await mkdir(out, { recursive: true });
@@ -17,7 +18,8 @@ const server = createServer(async (req, res) => {
   try {
     const path = new URL(req.url, 'http://localhost').pathname;
     if (!path.startsWith('/sweetpotato/')) { res.writeHead(404); res.end(); return; }
-    const file = resolve(root, decodeURIComponent(path.slice(13)) || 'index.html');
+    const relative = decodeURIComponent(path.slice(13));
+    const file = resolve(root, relative.endsWith('/') ? relative + 'index.html' : relative || 'index.html');
     if (!file.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
     const bytes = await readFile(file);
     res.writeHead(200, { 'Content-Type': mime[extname(file)] || 'application/octet-stream', 'Cache-Control':'no-store' }); res.end(bytes);
@@ -28,7 +30,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const profile = await mkdtemp(resolve(tmpdir(), 'portfolio-chrome-'));
 let chrome, socket, send, timer;
 try {
-  chrome = spawn(process.env.CHROME_BIN || '/usr/bin/chromium-browser', ['--headless',process.env.TEST_AUTOPLAY === 'allow' ? '--autoplay-policy=no-user-gesture-required' : '--autoplay-policy=document-user-activation-required','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--disable-default-apps','--disable-domain-reliability','--disable-features=MediaRouter','--password-store=basic','about:blank'], { stdio:['ignore','ignore','pipe'] });
+  chrome = spawn(process.env.CHROME_BIN || '/usr/bin/chromium-browser', ['--headless',process.env.TEST_AUTOPLAY === 'allow' ? '--autoplay-policy=no-user-gesture-required' : '--autoplay-policy=document-user-activation-required','--use-fake-device-for-media-stream','--no-sandbox','--disable-dev-shm-usage','--remote-debugging-port=0',`--user-data-dir=${profile}`,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-component-update','--disable-extensions','--disable-sync','--disable-default-apps','--disable-domain-reliability','--disable-features=MediaRouter','--password-store=basic','about:blank'], { stdio:['ignore','ignore','pipe'] });
   let log = '';
   const endpoint = await new Promise((done, reject) => {
     const timeout = setTimeout(() => reject(new Error('Chromium startup timed out')), 20000);
@@ -62,8 +64,11 @@ try {
   const click = async id => { const point=await evaluate(`(()=>{ const r=document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`); await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point}); await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point}); };
   const key = async (name, code=name, modifiers=0) => { const keyCode=({Enter:13,Escape:27,Tab:9,ArrowDown:40,ArrowUp:38,k:75})[name]||0; await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:name,code,modifiers,windowsVirtualKeyCode:keyCode}); if(name==='Enter') await send('Input.dispatchKeyEvent',{type:'char',key:name,code,text:'\r',windowsVirtualKeyCode:13}); await send('Input.dispatchKeyEvent',{type:'keyUp',key:name,code,modifiers,windowsVirtualKeyCode:keyCode}); await settle(); };
   const screenshot = async (name,full=false) => { const metrics=await send('Page.getLayoutMetrics'); const clip=full?{x:0,y:0,width:metrics.cssContentSize.width,height:metrics.cssContentSize.height,scale:1}:undefined; const data=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:full,...(clip?{clip}:{})}); await writeFile(resolve(out,name),Buffer.from(data.data,'base64')); };
-  timer=setTimeout(()=>chrome.kill('SIGKILL'),120000);
+  timer=setTimeout(()=>chrome.kill('SIGKILL'),180000);
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__portfolioMediaCalls=[]; if(navigator.mediaDevices?.getUserMedia){const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(options)=>{window.__portfolioMediaCalls.push(options);return native(options);};}` });
   await runChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests});
+  await send('Emulation.setScriptExecutionDisabled', { value: false });
+  await runCameraChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests,once,origin});
   assert.deepEqual(errors,[]); assert.deepEqual(httpErrors,[]); assert.ok(requests.every(url=>url.startsWith(origin+'/')));
   report('No JavaScript exceptions, HTTP errors, or third-party runtime requests');
   await writeFile(resolve(out,'report.json'),JSON.stringify({passed:true,checks,errors,httpErrors,localOnly:true},null,2));

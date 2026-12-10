@@ -1,8 +1,8 @@
 export async function runChecks(t) {
   const {assert,send,evaluate:E,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests}=t;
   await viewport(1440); await navigate();
-  assert.deepEqual(await E('[...document.querySelectorAll("main>section")].map(x=>x.id)'),['home','about','projects']);
-  assert.deepEqual(await E('[...document.querySelectorAll(".site-header nav a")].map(x=>x.textContent)'),['Main','About Me','Projects']);
+  assert.deepEqual(await E('[...document.querySelectorAll("main>section")].map(x=>x.id)'),['home','about','projects','ar-particulate']);
+  assert.deepEqual(await E('[...document.querySelectorAll(".site-header nav a")].map(x=>x.textContent)'),['Main','About Me','Projects','AR Particulate']);
   assert.equal(await E('document.querySelectorAll("dialog,form,textarea,.small-tool,.wordmark,.pixel-kicker,footer,.player-dock").length'),0);
   assert.equal(await E('/Meta|Capgemini|ramesh\\.exe|Quiet Workbench|SMMU|@gmail|Make a postcard|Surprise me/i.test(document.body.innerText)'),false);
   assert.equal(await E('document.querySelectorAll("h1").length'),1);
@@ -10,6 +10,11 @@ export async function runChecks(t) {
   assert.equal(await E('[...document.querySelectorAll("a[href]")].filter(a=>a.getAttribute("href").startsWith("#")&&!document.getElementById(a.hash.slice(1))).length'),0);
   assert.ok(await E('[...document.querySelectorAll("a[target]")].every(x=>x.rel.includes("noopener")&&x.rel.includes("noreferrer"))'));
   report('Complete one-page site, résumé sections, and rejected tool fully removed');
+  assert.equal(await E('document.querySelector(".ar-launch").getAttribute("href")'),'./ar-particulate/');
+  assert.equal(await E('document.querySelectorAll("iframe").length'),0);
+  assert.deepEqual(await E('window.__portfolioMediaCalls'),[]);
+  assert.ok(!requests.some(url=>url.includes('/ar-particulate/')));
+  report('AR Particulate entry links to an opt-in separate page; portfolio makes no camera request');
   assert.equal(await E('getComputedStyle(document.body).backgroundColor'),'rgb(246, 242, 233)');
   assert.ok(await E('getComputedStyle(document.getElementById("hero-title")).fontFamily.includes("Journal Serif")'));
   await E('document.fonts.ready');
@@ -112,7 +117,7 @@ export async function runChecks(t) {
     await E(`document.querySelectorAll('.project-details summary')[${index}].click()`);
   }
   report('All four project summaries, contributions, and filters work');
-  for(const section of ['home','about','projects']) {
+  for(const section of ['home','about','projects','ar-particulate']) {
     await E(`scrollTo({top:document.getElementById('${section}').offsetTop-document.querySelector('.site-header').offsetHeight-10,behavior:'instant'})`); await settle();
     assert.equal(await E('document.querySelector(".site-header nav [aria-current]").getAttribute("href")'),`#${section}`);
   }
@@ -129,6 +134,7 @@ export async function runChecks(t) {
   await screenshot('desktop-hero.png'); await screenshot('desktop.png',true);
   await E('document.getElementById("about").scrollIntoView({behavior:"instant"})'); await settle(); await screenshot('about.png');
   await E('document.getElementById("projects").scrollIntoView({behavior:"instant"})'); await settle(); await screenshot('projects.png');
+  await E('document.getElementById("ar-particulate").scrollIntoView({behavior:"instant"})'); await settle(); await screenshot('ar-section.png');
   await viewport(390,844); await E('scrollTo({top:0,behavior:"instant"})'); await settle(); await screenshot('mobile-hero.png'); await screenshot('mobile.png',true);
   report('Actual full-site desktop/mobile, About, and Projects screenshots saved');
   await navigate(); await until('document.getElementById("music-toggle").dataset.autoplay === "settled"');

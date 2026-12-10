@@ -1,6 +1,6 @@
 # Paper-journal portfolio — complete site
 
-A complete one-page personal portfolio for Ramesh Vawadra. Main, About Me, and Projects are sections on the same page, not separate routes. Warm cream paper, small clean text, serif headings, original supplied scenes, and a small music player in the upper-right of the main section.
+A complete one-page personal portfolio for Ramesh Vawadra. Main, About Me, Projects, and a small AR Particulate entry are sections on the same page. Warm cream paper, small clean text, serif headings, supplied scenes, and a compact music player in the upper-right. AR Particulate launches a separate opt-in webcam experience.
 
 The postcard-making tool was removed as requested. There is no form, guestbook, terminal, top-left logo, or separate footer. The scene frame looks like a paper photograph; it is decorative, not a download tool.
 
@@ -10,7 +10,7 @@ The postcard-making tool was removed as requested. There is no form, guestbook, 
 2. Open `https://github.com/rkvaw/sweetpotato` and switch to **petsite**.
 3. Choose **Add file → Upload files**.
 4. Drag the contents **inside** the extracted `sweetpotato` folder, not the ZIP or the enclosing folder. Keep the `assets` folder and its subfolders intact.
-5. Commit directly to petsite with a message such as `Switch to the complete paper-journal portfolio`.
+5. Commit directly to petsite with a message such as `Add AR Particulate webcam experience`. Include **ar-particulate/index.html** (the whole folder), **ar-section.css**, and the updated **index.html**. All other site and media files are included too.
 6. Your existing GitHub Pages source will rebuild from petsite. Check the Pages deployment under Actions.
 7. Visit `https://rkvaw.github.io/sweetpotato/`. On Mac, force-refresh with Command+Shift+R if it shows the previous layout.
 
@@ -18,7 +18,9 @@ No new Pages configuration, merge to main, terminal, password sharing, install, 
 
 ### Important files
 
-- `index.html` — all three sections, actual résumé-based content, music and scene controls.
+- `index.html` — all portfolio sections, résumé content, music/scene controls and AR launch link.
+- `ar-section.css` — the small AR Particulate journal entry.
+- `ar-particulate/index.html` — the supplied self-contained webcam app, integrated with return navigation and privacy copy; fonts and licence notices remain embedded.
 - `journal.css` — full responsive paper-journal design.
 - `app.js` — current-section highlighting and project filters.
 - `scenes.js` — five selectable supplied scene videos, pause and CRT control.
@@ -29,14 +31,25 @@ No new Pages configuration, merge to main, terminal, password sharing, install, 
 
 This ZIP contains the full runtime site, not just changed files. Original large GIF copies, previous unused scene files, and the rejected postcard tool are not needed to run it and are not bundled. The supplied video/poster bytes are preserved. Older uploaded files may remain in GitHub without affecting this version; only the paths referenced by index.html and the current scripts load.
 
-The versioned asset URLs use `?v=16` to avoid cached code from previous editions.
+The versioned asset URLs use `?v=18` to avoid cached code from previous editions.
 
 ## Content
 
 - Main: personal introduction, role, clear links and a rotating supplied scene.
 - About Me: bio, toolkit, selected previous experience and education.
 - Projects: four résumé-based experience summaries with expandable contributions and filters.
+- AR Particulate: a small experience entry with a launch link; camera is optional on the separate page, not opened by the portfolio.
 - Contact: the supplied personal GitHub profile; no invented email, phone, contact form or résumé download.
+
+## AR Particulate
+
+After publishing, open the section from the navigation and choose **Open the experience**. The AR page uses the same browser tab, so portfolio music/scene playback stops when you leave it. A Portfolio link returns to the AR section.
+
+The attached HTML is integrated at `ar-particulate/index.html`. Choose **Explore sample scene** for a camera-free demo, or **Enable camera** and allow it through the browser. No microphone is requested. Camera frames are analysed locally; no recognition model, external API, 3D anchor or uploaded video is involved. Save photo downloads a local image. Back to intro, leaving the page, or hiding the tab releases camera tracks. Do not photograph sensitive surroundings.
+
+This is an experimental 2D edge/motion effect, not true 3D tracking. Use the direct HTTPS GitHub Pages URL in Chrome/Edge. Mobile downloads and embedded previews often cannot request camera access. Physical-phone and Safari camera behaviour is not verified here; tests use a synthetic Chromium webcam. Permission denials are handled with guidance, not bypassed.
+
+The AR app is about 161 KB and is not loaded until its link is opened. Its embedded fonts and effect worker need no CDN or package install. A restrictive Content Security Policy blocks network connections from that page. It doesn't request your personal Google account or spreadsheet. The provided Python launcher is optional for the standalone attachment and is not needed or bundled for GitHub Pages.
 
 Meta-related roles, internal technical details, company code, credentials and raw résumé screenshots are excluded. Project summaries describe experience; they are not presented as open-source product code. Review the public wording before uploading.
 
@@ -66,7 +79,7 @@ Run from the extracted sweetpotato folder and open http://127.0.0.1:8000. Relati
 
 ## Verification
 
-Tests are in tests/browser.mjs and tests/ui-checks.mjs. Run with Node.js 22+ and Chromium (`CHROME_BIN` can name its location):
+Tests are in tests/browser.mjs, tests/ui-checks.mjs, and tests/camera-checks.mjs. Run with Node.js 22+ and Chromium (`CHROME_BIN` can name its location):
 
 ```sh
 node tests/browser.mjs

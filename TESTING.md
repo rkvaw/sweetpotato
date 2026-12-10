@@ -1,25 +1,27 @@
-# Verification — complete paper-journal site
+# Verification — AR Particulate edition
 
-The website contains the full Main, About Me, and Projects sections. The rejected postcard generator is absent from the markup, runtime script list, and final package. The five supplied scene video/poster files and original four-minute audio are preserved unchanged.
+The portfolio remains a one-page paper-journal site with a small AR Particulate section. Its launch link opens the supplied camera app as a separate page, not in an iframe. The portfolio makes no getUserMedia request and does not load the AR document on entry.
 
-The isolated Chromium suite covers:
+Verification uses Chromium, an isolated localhost server, and a **synthetic webcam only**. It never reads a person's physical camera.
 
-- Cream-paper design, local serif font loading, small clean body text, and compact upper-right music player.
-- One-page sections, résumé content, exclusions, unique IDs, valid anchors, and safe external links.
-- Accessible native controls and keyboard skip link.
-- Quiet autoplay is attempted once at 3%. Isolated browser runs verify both an allowed-autoplay policy and a policy that requires a user gesture; blocked autoplay leaves a working Play button and message.
-- The selected muted scene autoplays on entry, including when audible music autoplay is blocked. Pause scene freezes its playhead. Only the active video is requested; original GIFs are not fetched.
-- Entry with reduced-motion uses only a poster, with no video sources. Turning off the preference does not automatically resume animation. Reload starts scene autoplay again under normal motion preferences.
-- Actual audio play, volume/mute, pause/resume, keyboard operation, and stop when tab is hidden.
-- All five supplied scene videos play/pause inside the frame; Change area cycles them and wraps.
-- Vashi clean/CRT variants and reduced-motion stills.
-- Four project summaries, expandable contributions, filtering, and current-section navigation.
-- Responsive layouts at 320, 375, 390, 600, 768, 1024, 1440, and 1920 px without horizontal overflow.
-- No-JavaScript poster and native project contribution panels.
-- No JavaScript exceptions, HTTP failures, or third-party runtime requests in the successful run.
+Portfolio checks retain the prior résumé content, five local scenery loops, music autoplay attempt at 3% with blocked/allowed fallback, pause/mute/keyboard controls, reduced-motion stills, one-page navigation, project filters and native contribution panels, mobile widths, and no-JavaScript fallback.
 
-Actual desktop/mobile, About, and Projects screenshots are visually reviewed. This is Chromium testing, not exhaustive accessibility/browser certification or physical-phone performance testing. MP4/Safari support varies and is not verified here; unavailable video leaves a still poster. Music taste is not human-auditioned in this session. No legal clearance or zero-data-collection guarantee is claimed.
+Camera checks cover:
 
-The packaged serif font is the unchanged STIXGeneral.ttf from the public matplotlib distribution, with its font notice/OFL licence included in assets/fonts/STIX-LICENSE.txt. It loads locally, not from a font service.
+- Brightness edition: saturated particle colours, stronger halos, slightly larger cores, default 78% intensity. Pixel-level checks in the illustrated sample verify colourful rendered particles and increased brightness when intensity changes; image analysis/particle-count budgets remain unchanged.
 
-Run `node tests/browser.mjs` with Node.js 22+ and local Chromium. Tests run only on localhost, close the browser/server, and write reports/screenshots into ignored test-results/. Both browser.mjs and ui-checks.mjs are included. No installation or build is needed for the website itself.
+- Entry and illustrated sample with no camera request.
+- Explicit Enable camera request, camera-denied error/retry guidance, no microphone requested (`audio:false`).
+- Synthetic camera capture, effect canvas, local worker behaviour, default uncropped framing, Fill screen/Full frame, intensity and effect pause.
+- Back to intro stops all camera tracks; hiding the tab stops them and never automatically reopens capture.
+- Return-to-portfolio link navigates out of the camera page.
+- AR entry/start/return layout at mobile portrait, tablet, and landscape sizes.
+- No JavaScript errors, HTTP failures, or third-party runtime requests in the completed run.
+
+The camera app was read from the attached HTML and reviewed; embedded fonts and their source notices are preserved. The integration adds return navigation, privacy/limitation text and a restrictive CSP with `connect-src 'none'`. There is no external model, recognition, depth map, 3D anchor, analytics, account request, microphone or upload endpoint. Local photo export is user-triggered and not a server upload.
+
+The still illustration on the portfolio AR entry is original SVG markup, not a live camera preview or hardware diagram. No Meta repository code, credentials, or private résumé images are used. Existing scenes/audio are hash-preserved against the input package.
+
+This is not physical Pixel/iPhone/Safari testing, a performance certification, or a blanket privacy/copyright guarantee. Browser/OS permissions and codec support vary. Host requests still occur; camera frames stay local in this code.
+
+Run `node tests/browser.mjs` using Node.js 22+ and Chromium. It uses fake media and explicit isolated permission settings, closes server/browser, and writes screenshots/results under ignored test-results/. The page itself needs no build or installation.

@@ -10,6 +10,7 @@
     const threshold = header.getBoundingClientRect().height + 50;
     let active = sections[0];
     sections.forEach(section => { if (section.getBoundingClientRect().top <= threshold) active = section; });
+    if (window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 3) active = sections.at(-1);
     links.forEach((link, index) => {
       if (sections[index] === active) link.setAttribute('aria-current', 'location');
       else link.removeAttribute('aria-current');
