@@ -21,7 +21,6 @@ export async function runCameraChecks(t){
  report('One Enable camera click opens an inline panel, requests video only, and handles permission denial without navigation');
  await E('document.getElementById("ar-demo").click()');assert.equal(await E('document.getElementById("ar-view").dataset.mode'),'demo');
  await settle();await screenshot('ar-sample-baby.png');
- await E('document.querySelector("[data-ar-mode=element]").click()');await settle();await screenshot('ar-sample-element.png');
  await E('document.querySelector("[data-ar-mode=focus]").click()');await settle();await screenshot('ar-sample-modes.png');
  assert.equal(await E('window.__mediaCalls.length'),1);
  await click('ar-close');assert.equal(await E('document.getElementById("ar-camera").open'),false);
@@ -34,7 +33,9 @@ export async function runCameraChecks(t){
  assert.equal(await E('document.getElementById("background-music").paused'),true);
  assert.ok(await E('window.__lastTracking.anchors.length>0&&window.__lastTracking.contours.length>0'));
  assert.ok(await E('window.__mediaTracks.every(t=>t.kind==="video")'));
+ await until('document.getElementById("ar-view").dataset.regionCount>0');
  await screenshot('ar-baby-tracing.png');
+ assert.ok(await E('document.getElementById("ar-view").dataset.labelCount>0'));
  report('Baby Tracing defaults on and draws measured features/contours; portfolio music and scenes pause behind it');
  await E('document.querySelector("[data-ar-mode=focus]").click()');
  assert.equal(await E('document.getElementById("ar-focus-panel").hidden'),false);
@@ -53,19 +54,14 @@ export async function runCameraChecks(t){
  await until('document.getElementById("ar-focus-status").textContent.includes("lost")');
  await E('document.getElementById("ar-clear-focus").click()');assert.ok(await E('document.getElementById("ar-focus-status").textContent.includes("Tap")'));
  report('Focus Lens selects a real tracked feature, follows it, changes zoom/filter, and clears selection');
- await E('document.querySelector("[data-ar-mode=element]").click()');
- for(const [i,symbol] of ['H','He','C','Ne','Fe','Au'].entries()){
-  await E(`document.querySelector('[data-element="${i}"]').click()`);await settle();assert.equal(await E('document.getElementById("ar-view").dataset.element'),symbol);
- }
- await screenshot('ar-element-lab.png');
- await E(`document.querySelector('[data-element="0"]').click()`);
- // Synthetic message injection tests UI swipe accumulation, not real hand recognition.
- await E(`(()=>{const data=window.__lastTracking;for(let i=0;i<3;i++)window.__trackingWorker.dispatchEvent(new MessageEvent('message',{data:{...data,gesture:{dx:.04,dy:0,cx:.5,cy:.5,energy:.2,trust:true}}}));})()`);
- await until('document.getElementById("ar-element-name").textContent.includes("Helium")');
- await E(`document.getElementById('ar-gestures').checked=false;document.querySelector('[data-element="0"]').click()`);
- await E(`(()=>{const data=window.__lastTracking;for(let i=0;i<6;i++)window.__trackingWorker.dispatchEvent(new MessageEvent('message',{data:{...data,gesture:{dx:.04,dy:0,cx:.5,cy:.5,energy:.2,trust:true}}}));})()`);
- assert.ok(await E('document.getElementById("ar-element-name").textContent.includes("Hydrogen")'));
- report('Six periodic elements switch with buttons; synthetic motion messages exercise swipe selection and opt-out');
+ assert.deepEqual(await E('[...document.querySelectorAll("[data-ar-mode]")].map(b=>b.dataset.arMode)'),['focus','baby']);
+ assert.equal(await E('document.querySelectorAll("[data-element],#ar-element-panel").length'),0);
+ report('Element Lab is removed from the camera and only the two requested modes remain');
+ await E('document.querySelector("[data-ar-mode=baby]").click()');await settle();
+ await E('document.getElementById("ar-trace-labels").checked=false;document.getElementById("ar-trace-labels").dispatchEvent(new Event("change"));');
+ assert.equal(await E('document.getElementById("ar-view").dataset.labelCount'),'0');
+ await E('document.getElementById("ar-trace-labels").checked=true;document.getElementById("ar-trace-labels").dispatchEvent(new Event("change"));document.getElementById("ar-trace-detail").value="dense";document.getElementById("ar-trace-detail").dispatchEvent(new Event("change"));');
+ report('Tracing labels and frame density are adjustable without requesting camera again');
  assert.equal(await E('window.__mediaCalls.length'),callsBefore);
  await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});await settle();
  await E('document.querySelector("[data-ar-mode=baby]").click()');await settle();

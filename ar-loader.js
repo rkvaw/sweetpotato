@@ -5,7 +5,7 @@ let apiPromise=null;
 async function openCamera(){
   launch.disabled=true;
   try {
-    if(!apiPromise) apiPromise=import('./ar-runtime.js?v=19').then(module=>module.createCameraExperience(dialog));
+    if(!apiPromise) apiPromise=import('./ar-runtime.js?v=20').then(module=>module.createCameraExperience(dialog));
     const api=await apiPromise;
     api.open();
   } catch(error) {

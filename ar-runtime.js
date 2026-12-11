@@ -1,4 +1,5 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
+import {createTraceRenderer} from './ar-trace.js?v=20';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -129,7 +130,7 @@ function screen(){
 function resize(){
  const {width,height}=frame.getBoundingClientRect();
  if(width<1||height<1)return;
- W=width;H=height;D=Math.min(devicePixelRatio||1,1.5);
+ W=width;H=height;D=Math.min(devicePixelRatio||1,2);
  for(const s of [scene,surface]){s.width=Math.round(W*D);s.height=Math.round(H*D);}
  G.setTransform(D,0,0,D,0,0);E.setTransform(D,0,0,D,0,0);
  sizeRect=null;lastScene=0;lastRender=0;
@@ -194,17 +195,17 @@ function makeWorker(){
  if(worker)return true;
  if(!window.Worker){fallbackWorker=true;return false;}
  try{
-  worker=new Worker(new URL('./ar-worker.js?v=19',import.meta.url));
+  worker=new Worker(new URL('./ar-worker.js?v=20',import.meta.url));
   worker.addEventListener('message',({data:r})=>{
    if(r.generation!==sceneEpoch||mode!=='live')return;
    pending=false;if(!effects||!strength)return;
-   const time=performance.now();lastAnalysis=time;pan=r.pan;contours=r.contours;acceptMotion(r.gesture,time);
+   const time=performance.now();lastAnalysis=time;pan=r.pan;contours=r.contours;
    const confirmed=new Set();
    for(const a of r.anchors){
     const p=tracks.get(a.id);
     if(p){
       p.u=a.x;p.v=a.y;p.angle=a.angle;p.motion+=(a.motion-p.motion)*.44;p.quality=a.quality;p.stability=a.stability;p.last=time;
-      p.release=-1;p.x+=(a.x-p.x)*.72;p.y+=(a.y-p.y)*.72;
+      p.release=-1;p.x=a.x;p.y=a.y;
     }else{tracks.set(a.id,{...a,u:a.x,v:a.y,born:time,last:time,release:-1,next:time+70+noise(a.id)*800});}
     confirmed.add(a.id);
    }
@@ -393,29 +394,14 @@ function liveEffects(now,t,str){
 }
 // Modes use measured 2D features only. No subject, baby, or finger recognition.
 let effectMode='baby',focus=null,lensZoom=2,lensFilter='normal',lastAnalysis=0;
-let localMotion={dx:0,dy:0,cx:.5,cy:.5,energy:0,trust:false},swipe=0,lastSwipe=-Infinity,elementIndex=0,atomAngle=0;
-const elements=[{symbol:'H',name:'Hydrogen',number:1,color:'#39e9ff'},{symbol:'He',name:'Helium',number:2,color:'#ffd374'},{symbol:'C',name:'Carbon',number:6,color:'#b5ff7d'},{symbol:'Ne',name:'Neon',number:10,color:'#ff77cb'},{symbol:'Fe',name:'Iron',number:26,color:'#ffae78'},{symbol:'Au',name:'Gold',number:79,color:'#ffde65'}];
-const modeCopy={baby:'Measured edge paths, feature IDs and coordinates. Wires connect nearby image features, not recognised objects.',focus:'Tap a visible edge to select a feature. Its magnified lens follows that point; adjust zoom and filter.',element:'Move left/right in the camera view to change elements. These are motion gestures, not finger-pose recognition.'};
+const traceRenderer=createTraceRenderer();
+const modeCopy={baby:'Fine edge frames, red feature crosshairs and measured coordinates. Image tracking, not object recognition.',focus:'Tap a visible edge to select a feature. Its magnified lens follows that point; adjust zoom and filter.'};
 function setEffectMode(next){
- if(!['baby','focus','element'].includes(next))return;
- effectMode=next;frame.dataset.effect=next;swipe=0;
+ if(!['baby','focus'].includes(next))return;
+ effectMode=next;frame.dataset.effect=next;
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.arMode===next)));
- $('focus-panel').hidden=next!=='focus';$('element-panel').hidden=next!=='element';$('mode-help').textContent=modeCopy[next];
+ $('focus-panel').hidden=next!=='focus';$('trace-panel').hidden=next!=='baby';$('mode-help').textContent=modeCopy[next];
  render(performance.now(),true);
-}
-function setElement(index){
- elementIndex=(index+elements.length)%elements.length;
- const e=elements[elementIndex];$('element-name').textContent=`${e.name} / atomic number ${e.number}`;
- dialog.querySelectorAll('[data-element]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.element)===elementIndex)));
-}
-function acceptMotion(g,now){
- localMotion=g||{dx:0,dy:0,cx:.5,cy:.5,energy:0,trust:false};
- if(effectMode!=='element'||!$('gestures').checked||!g?.trust||!effects||!strength){swipe=0;return;}
- if(now-lastSwipe<850){swipe=0;return;}
- const dx=g.dx*(mirrored?-1:1);atomAngle+=dx*8;
- if(Math.abs(g.dy)>Math.abs(g.dx)*1.8){swipe*=.4;return;}
- if(Math.abs(dx)>.004&&g.energy>.012)swipe+=dx;else swipe*=.83;
- if(Math.abs(swipe)>.075){setElement(elementIndex+(swipe>0?1:-1));lastSwipe=now;swipe=0;report('Motion swipe changed the element.');}
 }
 function measuredFeatures(now){
  if(mode==='demo')return demoAnchors.map((p,i)=>({...p,id:i+1,x:p.x,y:p.y,u:p.x,v:p.y,stability:1,last:now,born:now-1000,release:-1}));
@@ -423,27 +409,15 @@ function measuredFeatures(now){
  return [...tracks.values()].filter(p=>p.release<0&&now-p.last<320&&p.stability>=.35);
 }
 function drawBaby(now,t,str){
- const live=mode==='live',p=measuredFeatures(now),visible=p.slice(0,fps<.67?16:25);
- if(live){if(now-lastAnalysis<450)drawContours(t,str);}else{const old=contours;contours=demoCurves;drawContours(t,str);contours=old;}
- E.font='10px ui-monospace,monospace';E.lineWidth=.85;E.lineJoin='round';
- const projected=visible.map(a=>({a,xy:project(a.x,a.y)})).filter(({xy:[x,y]})=>x>5&&y>5&&x<W-5&&y<H-5);
- projected.forEach(({a,xy:[x,y]},i)=>{
-  const colour=palette[a.id%palette.length],r=10+Math.min(8,(a.quality||.5)*8);
-  E.globalAlpha=clamp(str*.86);E.strokeStyle=colour;
-  E.beginPath();E.moveTo(x-r,y-4);E.lineTo(x-r,y-r);E.lineTo(x-4,y-r);E.moveTo(x+4,y-r);E.lineTo(x+r,y-r);E.lineTo(x+r,y-4);E.moveTo(x+r,y+4);E.lineTo(x+r,y+r);E.lineTo(x+4,y+r);E.moveTo(x-4,y+r);E.lineTo(x-r,y+r);E.lineTo(x-r,y+4);E.stroke();
-  E.globalAlpha=clamp(str);E.beginPath();E.moveTo(x-3,y);E.lineTo(x+3,y);E.moveTo(x,y-3);E.lineTo(x,y+3);E.stroke();
-  const iw=live?camera.videoWidth:MW,ih=live?camera.videoHeight:MH;
-  const text=`F${String(a.id).padStart(3,'0')}  ${Math.round(a.x*iw)},${Math.round(a.y*ih)}`;
-  const tx=clamp(x+r+5,5,Math.max(5,W-140)),ty=clamp(y-r-3,12,H-10);
-  E.globalAlpha=clamp(str*.74);E.fillStyle='#061423';E.fillRect(tx-3,ty-10,134,14);E.globalAlpha=clamp(str);E.fillStyle=colour;E.fillText(text,tx,ty);
-  let near=null,dist=135;
-  for(let j=i+1;j<projected.length;j++){const b=projected[j],d=Math.hypot(b.xy[0]-x,b.xy[1]-y);if(d<dist){dist=d;near=b;}}
-  if(near){E.globalAlpha=clamp(str*.24);E.beginPath();E.moveTo(x,y);E.lineTo(...near.xy);E.stroke();}
+ const live=mode==='live',features=measuredFeatures(now),paths=live?(now-lastAnalysis<400?contours:[]):demoCurves;
+ const layout=traceRenderer.draw(E,features,paths,project,W,H,live?camera.videoWidth:MW,live?camera.videoHeight:MH,D,str,{
+  labels:$('trace-labels').checked,wires:$('trace-wires').checked,edges:$('trace-edges').checked,detail:$('trace-detail').value
  });
- frame.dataset.featureCount=String(projected.length);frame.dataset.contourCount=String(live?contours.length:demoCurves.length);
+ frame.dataset.featureCount=String(layout.markers.length);frame.dataset.contourCount=String(paths.length);
+ frame.dataset.regionCount=String(layout.patches.length);frame.dataset.labelCount=String(layout.labels.length);
 }
 function selectFeature(event){
- if(effectMode!=='focus'||!['live','demo'].includes(mode)||event.target.closest('button,input,select,.focus-panel,.element-panel'))return;
+ if(effectMode!=='focus'||!['live','demo'].includes(mode)||event.target.closest('button,input,select,.focus-panel,.trace-panel'))return;
  const r=frame.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;
  let nearest=null,d=110;
  for(const p of measuredFeatures(performance.now())){const q=project(p.x,p.y),dist=Math.hypot(q[0]-x,q[1]-y);if(dist<d){d=dist;nearest=p;}}
@@ -473,31 +447,13 @@ function drawFocus(now,t,str){
   for(const c of paths){E.beginPath();for(let i=0;i<c.points.length;i++){const [u,v]=c.points[i],px=left+(mirrored&&mode==='live'?1-(u*iw-sx)/sw:(u*iw-sx)/sw)*size,py=top+(v*ih-sy)/sh*size;i?E.lineTo(px,py):E.moveTo(px,py);}E.stroke();}E.restore();
  }
 }
-function drawElement(now,t,str){
- const e=elements[elementIndex],g=localMotion;
- const u=g.trust?g.cx:.5,v=g.trust?g.cy:.52;
- const raw=project(u,v),cx=clamp(raw[0],100,W-100),cy=clamp(raw[1],170,H-105),r=clamp(Math.min(W,H)*.14,40,110);
- const a=atomAngle+(reduced.matches?0:t*.35);
- E.globalAlpha=clamp(str*.85);E.strokeStyle=e.color;E.lineWidth=1.4;
- for(let k=0;k<3;k++){E.beginPath();E.ellipse(cx,cy,r,r*.35,a+k*TAU/3,0,TAU);E.stroke();}
- E.globalAlpha=str*.20;E.fillStyle=e.color;E.beginPath();E.arc(cx,cy,r*.28,0,TAU);E.fill();
- E.globalAlpha=clamp(str);E.beginPath();E.arc(cx,cy,r*.14,0,TAU);E.fill();
- const count=Math.min(e.number,12);
- for(let k=0;k<count;k++){const angle=a+k/count*TAU,x=cx+Math.cos(angle)*r,y=cy+Math.sin(angle)*r*.46;E.globalAlpha=str*.6;E.drawImage(halos[elementIndex],x-10,y-10,20,20);E.globalAlpha=str;E.fillRect(x-2,y-2,4,4);}
- E.font='15px ui-monospace,monospace';E.fillStyle=e.color;E.fillText(`${e.symbol} / ${e.number}`,cx-r,cy+r+25);
- E.font='10px ui-monospace,monospace';E.fillText('SCHEMATIC ATOM • NOT REAL ORBITS',cx-r,cy+r+43);
- frame.dataset.element=e.symbol;
-}
 function drawMode(now,t,str){
- if(effectMode==='baby')drawBaby(now,t,str);else if(effectMode==='focus')drawFocus(now,t,str);else drawElement(now,t,str);
+ if(effectMode==='baby')drawBaby(now,t,str);else drawFocus(now,t,str);
 }
 function bindModes(){
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.addEventListener('click',()=>setEffectMode(b.dataset.arMode)));
- dialog.querySelectorAll('[data-element]').forEach(b=>b.addEventListener('click',()=>setElement(Number(b.dataset.element))));
  frame.addEventListener('pointerdown',selectFeature);
- let down=null;
- frame.addEventListener('pointerdown',e=>{if(effectMode==='element'&&!e.target.closest('button,input,select'))down={x:e.clientX,y:e.clientY};});
- frame.addEventListener('pointerup',e=>{if(!down)return;const dx=e.clientX-down.x;down=null;if(effectMode==='element'&&Math.abs(dx)>65)setElement(elementIndex+(dx>0?1:-1));});
+ for(const id of ['trace-labels','trace-wires','trace-edges','trace-detail'])$(''+id).addEventListener('change',()=>render(performance.now(),true));
  $('zoom').addEventListener('input',e=>{lensZoom=Number(e.target.value);$('zoom-value').textContent=lensZoom.toFixed(1)+'×';render(performance.now(),true);});
  $('filter').addEventListener('change',e=>{lensFilter=e.target.value;render(performance.now(),true);});
  $('clear-focus').addEventListener('click',()=>{focus=null;$('focus-status').textContent='Tap an edge to select a feature.';render(performance.now(),true);});
@@ -555,7 +511,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted&&dialog.open)closePanel();
 bindModes();screen();
 
 function closePanel(){
- stopCamera();mode='entry';focus=null;swipe=0;lastAnalysis=0;
+ stopCamera();mode='entry';focus=null;lastAnalysis=0;traceRenderer.reset();
  if(worker){worker.terminate();worker=null;}fallbackWorker=false;
  if(sceneRaf){cancelAnimationFrame(sceneRaf);sceneRaf=0;}
  $('popover').hidden=true;$('settings').setAttribute('aria-expanded','false');report();
