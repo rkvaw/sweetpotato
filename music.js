@@ -103,6 +103,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && (wanted || !audio.paused)) pause(true, 'Paused while away · press Play to resume');
   });
+  document.addEventListener('ar-camera-state', event => { if (event.detail.open) pause(true, 'Paused for camera · press Play to resume'); });
   window.addEventListener('pagehide', () => pause(true, 'Sound off'));
   document.querySelector('.music-player').hidden = false;
   audio.volume = targetVolume();

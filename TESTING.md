@@ -1,27 +1,26 @@
-# Verification — AR Particulate edition
+# Verification — inline three-mode camera
 
-The portfolio remains a one-page paper-journal site with a small AR Particulate section. Its launch link opens the supplied camera app as a separate page, not in an iframe. The portfolio makes no getUserMedia request and does not load the AR document on entry.
+Tests use an isolated local server, Chromium's simulated webcam, and deterministic generated frames. No physical camera, human image data, production service, or shared data is accessed.
 
-Verification uses Chromium, an isolated localhost server, and a **synthetic webcam only**. It never reads a person's physical camera.
+## Worker
 
-Portfolio checks retain the prior résumé content, five local scenery loops, music autoplay attempt at 3% with blocked/allowed fallback, pause/mute/keyboard controls, reduced-motion stills, one-page navigation, project filters and native contribution panels, mobile widths, and no-JavaScript fallback.
+`node tests/worker-checks.mjs`: 17 tests across 76 frames. Covers stationary features, signed translations, stable IDs, blank/lost features, unrelated and repetitive texture rejection, reset/generation, bounds, measured contours, pure camera pan suppression, local moving foreground, simultaneous pan/local motion, noise/exposure tolerance, search-range loss, stale gesture clearing and invalid input/resize. Timing is Node VM timing, not device performance. Local tracking uses validated patches and forward/backward correspondence, with bounded search at 112×84 and contour analysis capped at 320×240. Fast motion, rotation and parallax remain limitations.
 
-Camera checks cover:
+## Browser
 
-- Brightness edition: saturated particle colours, stronger halos, slightly larger cores, default 78% intensity. Pixel-level checks in the illustrated sample verify colourful rendered particles and increased brightness when intensity changes; image analysis/particle-count budgets remain unchanged.
+`node tests/browser.mjs`: existing one-page portfolio regression, local scenes, music, filters, navigation, 320–1920px layouts and no-JavaScript portfolio panels, plus inline camera tests:
 
-- Entry and illustrated sample with no camera request.
-- Explicit Enable camera request, camera-denied error/retry guidance, no microphone requested (`audio:false`).
-- Synthetic camera capture, effect canvas, local worker behaviour, default uncropped framing, Fill screen/Full frame, intensity and effect pause.
-- Back to intro stops all camera tracks; hiding the tab stops them and never automatically reopens capture.
-- Return-to-portfolio link navigates out of the camera page.
-- AR entry/start/return layout at mobile portrait, tablet, and landscape sizes.
-- No JavaScript errors, HTTP failures, or third-party runtime requests in the completed run.
+- No camera access before click. One Enable camera click opens the native dialog and requests video-only access without changing URL or creating another tab/iframe.
+- Camera denial/retry guidance and sample fallback; no bypass.
+- Baby Tracing defaults on and draws measured local features/contours. Background music and scene pause.
+- Focus Lens selects an actual image feature, follows it, zooms, exercises all five filters and clears/loss handling.
+- Six elemental models, button selection, injected synthetic motion messages for UI accumulation/opt-out. Worker tests separately verify motion measurement; no real hand-pose recognition is claimed.
+- Mode changes reuse the video stream, reduced-motion controls, intensity and fit toggles.
+- Close/Escape/Stop and tab-hidden release tracks; returning never automatically reopens the camera.
+- Portrait, tablet and landscape controls; URL remains unchanged. No runtime errors/failed HTTP requests/outside-origin requests in a successful suite.
 
-The camera app was read from the attached HTML and reviewed; embedded fonts and their source notices are preserved. The integration adds return navigation, privacy/limitation text and a restrictive CSP with `connect-src 'none'`. There is no external model, recognition, depth map, 3D anchor, analytics, account request, microphone or upload endpoint. Local photo export is user-triggered and not a server upload.
+Visual screenshots show simulated camera shapes, not physical surroundings. Source/pixel labels describe measured features, not recognised objects. Nearby-point wires are aesthetic proximity links, not detected semantic structure. Baby Tracing is a mode name, not a baby/person recognition function. Element illustrations are simplified schematic orbits, not accurate physical trajectories. Thermal tint is not temperature sensing.
 
-The still illustration on the portfolio AR entry is original SVG markup, not a live camera preview or hardware diagram. No Meta repository code, credentials, or private résumé images are used. Existing scenes/audio are hash-preserved against the input package.
+No external model/CDN, account/API key, microphone, upload endpoint, analytics or storage was added. The camera renderer/worker load lazily on the first click; CSP restricts script/worker sources to this site. Ordinary hosting requests still reach the provider. Supplied scene/audio/font bytes are preserved against the prior package; original recordings are not bundled. No Meta repository code or private résumé attachment is used.
 
-This is not physical Pixel/iPhone/Safari testing, a performance certification, or a blanket privacy/copyright guarantee. Browser/OS permissions and codec support vary. Host requests still occur; camera frames stay local in this code.
-
-Run `node tests/browser.mjs` using Node.js 22+ and Chromium. It uses fake media and explicit isolated permission settings, closes server/browser, and writes screenshots/results under ignored test-results/. The page itself needs no build or installation.
+Physical Pixel/iPhone/Safari testing, finger-pose gestures, real 3D tracking, exhaustive accessibility certification or performance certification are not claimed. Save photo is an explicit local image export. The current site needs no build and runs on HTTPS GitHub Pages or localhost.

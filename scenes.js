@@ -21,6 +21,7 @@
   let index = 0;
   let running = !reduced.matches;
   let pending = false;
+  let cameraOpen = false;
   let request = 0;
   let playAttempt = 0;
   video.muted = true;
@@ -30,7 +31,7 @@
     play.setAttribute('aria-pressed', String(running));
     label.textContent = reduced.matches ? 'Motion reduced' : pending ? 'Loading scene…' : running ? 'Pause scene' : 'Play scene';
     status.textContent = `${current().name} / ${pending ? 'loading' : running ? 'playing' : 'paused'}`;
-    if (!running || reduced.matches || document.hidden) video.pause();
+    if (!running || reduced.matches || document.hidden || cameraOpen) video.pause();
   }
   function unload() {
     video.pause(); video.style.opacity = '0';
@@ -38,7 +39,7 @@
     video.load(); video.dataset.scene = '';
   }
   async function start() {
-    if (!running || reduced.matches || document.hidden) return;
+    if (!running || reduced.matches || document.hidden || cameraOpen) return;
     const token = request;
     const attempt = ++playAttempt;
     const area = current();
@@ -59,7 +60,7 @@
       await video.play();
       if (token !== request || attempt !== playAttempt) return;
       pending = false;
-      if (!running || reduced.matches || document.hidden) { video.pause(); sync(); return; }
+      if (!running || reduced.matches || document.hidden || cameraOpen) { video.pause(); sync(); return; }
       video.style.opacity = '1'; world.dataset.renderer = 'video'; sync();
     } catch {
       if (token !== request || attempt !== playAttempt) return;
@@ -108,6 +109,11 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { playAttempt++; pending = false; video.pause(); sync(); }
     else if (running && !reduced.matches) start(); else sync();
+  });
+  document.addEventListener('ar-camera-state', event => {
+    cameraOpen = event.detail.open;
+    if (cameraOpen) { playAttempt++; pending = false; video.pause(); sync(); }
+    else if (running && !reduced.matches && !document.hidden) start();
   });
   window.addEventListener('pagehide', () => { running = false; playAttempt++; pending = false; video.pause(); sync(); });
   document.querySelector('.scene-controls').hidden = false;

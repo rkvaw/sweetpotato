@@ -1,29 +1,23 @@
-# AR Particulate — supplied webcam experiment
+# AR Particulate — inline three-mode camera lab
 
-Integrated from the user's `Open Living Digital Reality.html` attachment. The embedded font files and their existing notices are retained. The worker/camera/effect algorithms were not replaced with an external library.
+The portfolio's **Enable camera** button opens a native in-page dialog and immediately requests browser camera permission. It does not open another page/tab or an iframe. The local renderer and worker are loaded on the first click. No camera access is attempted before that click. Old `ar-particulate/` bookmarks return to the portfolio section.
 
-## How it opens
+## Modes
 
-The portfolio's AR Particulate entry links to this separate page. The main portfolio does not embed it, start the camera, or download the app until the link is opened. The experience uses the same tab, so portfolio music and scene playback stop when navigating away.
+- **Baby Tracing (default):** measured 2D image-edge paths, feature brackets, nearby-point wires, stable feature IDs and source-image pixel coordinates. This is image feature tracking, not recognition of babies, people or objects. Labelled points describe tracked pixels, not semantic object parts. Local patch checks reject ambiguous/lost points. Wires indicate feature proximity only.
+- **Focus Lens:** tap a visible tracked edge to select it. A magnified crop follows that feature. Adjust zoom (1.5–4×) and select Natural, Monochrome, Invert, Thermal tint, or Edge view. The tint is a visual filter, not temperature measurement. If the selected feature is lost, the lens clears instead of switching silently to a different object.
+- **Element Lab:** six schematic models: Hydrogen, Helium, Carbon, Neon, Iron, Gold. Buttons always work. With Motion gestures enabled, left/right movement in the camera view cycles the models. Translation supported by the background is subtracted from local motion; rotation, parallax, poor light or low texture can still interfere. This is not hand/finger-pose recognition. Touch/mouse swipes also work. The orbit illustrations are simplified visuals, not physically accurate electron trajectories or 3D anchored models.
 
-On the experience, camera access starts only through **Enable camera** and the browser's permission prompt. **Explore sample scene** works without camera access. A **Portfolio** link returns to the journal. The camera stops on Back to intro, when the tab is hidden, or when leaving the page.
+## Controls and privacy
 
-## What it does
+Effect intensity starts at 78%; vivid colours and glow are retained. Effects can be disabled, framing set to Full frame or Fill screen, and photos explicitly saved to the visitor's device. No microphone (`audio:false`), external model/API, video upload, analytics, storage, Google account, or spreadsheet access is added. Do not photograph sensitive surroundings. Ordinary requests still reach the hosting provider.
 
-It analyses small local image frames, follows image edges/motion, and draws luminous contours and particles. The brighter edition uses saturated cyan, sky blue, violet, pink, lime, and amber with stronger cached glows and slightly larger particle cores. Light intensity starts at 78%; lower it in Field controls if preferred. Particle/contour count limits and camera analysis resolution are unchanged; no flashing effect or new library was added. It is an experimental 2D webcam effect, not subject recognition, depth sensing, 3D tracking, or anchored AR.
+Close, Escape, Stop camera, leaving the page, or hiding the tab stop camera tracks. Returning never automatically reopens capture. Opening the panel pauses portfolio music and scenery; closing resumes scenery only if previously enabled, never music.
 
-Full frame shows the uncropped camera image. Fill screen crops to cover the view. Save photo creates a download on the visitor's device; it does not upload anything. Avoid photographing anything sensitive. Browser/OS camera permissions still apply.
+Use a direct HTTPS site in Chrome/Edge, or localhost for preview. Physical iPhone/Pixel/Safari behaviour is not verified. If permission is denied, the panel offers retry guidance and a local sample, not a bypass. Optional `python3 -m http.server 8000 --bind 127.0.0.1` from the extracted root is sufficient; start.py is not required.
 
-No microphone is requested (`audio: false`), no external network requests or analytics are added, and a restrictive Content Security Policy blocks network connections from this page. Its code, embedded fonts, canvases, and local worker stay in the browser. The hosting provider still receives the request for the page; this is not a zero-data-collection guarantee.
+## Technical limits
 
-## Hosting
+Tracking uses tiny grayscale frames and validated patch correspondence, not a trained recognition model. Fast motion, textureless surfaces, rotation, occlusion or large inter-frame displacement can lose points. Output stops/fades when measurements are stale. Camera analysis budgets remain capped. Reduced motion disables particle animation/flash; camera measurements can still update with real scene changes.
 
-Use a direct HTTPS page, such as GitHub Pages. On a phone, avoid downloaded-file previews or embedded webviews. Normal desktop testing can use localhost. No server-side processing or API keys are required.
-
-For an optional local preview, run `python3 -m http.server 8000 --bind 127.0.0.1` from the portfolio root, then open `http://127.0.0.1:8000/ar-particulate/`. The supplied start.py launcher is not needed for the hosted site and is not packaged.
-
-If permission is denied, use browser/OS site camera settings before trying again. Close other camera apps if the camera is busy. No code route bypasses permission refusals.
-
-## Verification limits
-
-Camera tests use Chromium's simulated webcam, never a person's physical camera. No physical Pixel/iPhone/Safari testing is claimed. Performance and framing vary by device. Font notices remain inside index.html.
+The renderer/worker are adapted from the user's supplied HTML and original local code. Reference recordings guide the visual style only; they are not redistributed in the site.
