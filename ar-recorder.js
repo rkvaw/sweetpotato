@@ -3,10 +3,13 @@ export const MAX_RECORDING_MS=10000;
 // Leave encoder headroom so the final playable clip remains under ten seconds.
 export const CAPTURE_WINDOW_MS=9700;
 function recordingTypes(Recorder){
- const types=['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm','video/mp4;codecs=avc1.42E01E','video/mp4'];
+ const types=['video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
  return types.filter(type=>Recorder.isTypeSupported(type));
 }
-const CAPTURE_LIMIT_BYTES=12*1024*1024;
+export const MAX_VIDEO_EDGE=1920;
+export const VIDEO_FRAME_RATE=30;
+export const VIDEO_BITS_PER_SECOND=12000000;
+const CAPTURE_LIMIT_BYTES=24*1024*1024;
 export function selectRecordingType(Recorder=globalThis.MediaRecorder){
  if(!Recorder||typeof Recorder.isTypeSupported!=='function')return null;
  return recordingTypes(Recorder)[0]||null;
@@ -41,7 +44,7 @@ export function createLocalRecorder({record,discard,download,status,canRecord,pa
   const elapsed=now-started;
   if(elapsed>=CAPTURE_WINDOW_MS){finish(false,'limit');return;}
   if(!canRecord()||document.hidden){finish(true,'camera-away');return;}
-  if(now-lastFrame>=50){
+  if(now-lastFrame>=1000/VIDEO_FRAME_RATE-.5){
    try{paint(canvas);if(typeof track?.requestFrame==='function')track.requestFrame();lastFrame=now;}
    catch{finish(true,'paint-error');return;}
   }
@@ -55,12 +58,12 @@ export function createLocalRecorder({record,discard,download,status,canRecord,pa
   if(!canRecord()){text('Enable the camera or sample first, then record.');return;}
   let nextRecorder,nextCapture,nextCanvas;
   try{
-   nextCanvas=document.createElement('canvas');const w=Math.max(2,width()),h=Math.max(2,height()),scale=Math.min(1,1280/Math.max(w,h));
+   nextCanvas=document.createElement('canvas');const w=Math.max(2,width()),h=Math.max(2,height()),scale=Math.min(2,MAX_VIDEO_EDGE/Math.max(w,h));
    nextCanvas.width=Math.max(2,Math.floor(w*scale/2)*2);nextCanvas.height=Math.max(2,Math.floor(h*scale/2)*2);paint(nextCanvas);
    nextCapture=nextCanvas.captureStream(0);let nextTrack=nextCapture.getVideoTracks()[0];
    if(!nextTrack)throw Error('No recording track');
-   if(typeof nextTrack.requestFrame!=='function'){nextCapture.getTracks().forEach(t=>t.stop());nextCapture=nextCanvas.captureStream(20);nextTrack=nextCapture.getVideoTracks()[0];}
-   mime=selectRecordingType();nextRecorder=new MediaRecorder(nextCapture,{mimeType:mime,videoBitsPerSecond:2500000});
+   if(typeof nextTrack.requestFrame!=='function'){nextCapture.getTracks().forEach(t=>t.stop());nextCapture=nextCanvas.captureStream(VIDEO_FRAME_RATE);nextTrack=nextCapture.getVideoTracks()[0];}
+   mime=selectRecordingType();nextRecorder=new MediaRecorder(nextCapture,{mimeType:mime,videoBitsPerSecond:VIDEO_BITS_PER_SECOND});
    canvas=nextCanvas;capture=nextCapture;track=nextTrack;recorder=nextRecorder;parts=[];cancelled=false;failure='';finishing=false;lastFrame=0;
    nextRecorder.addEventListener('dataavailable',event=>{
     if(recorder!==nextRecorder||cancelled||!event.data.size)return;
@@ -74,14 +77,18 @@ export function createLocalRecorder({record,discard,download,status,canRecord,pa
     if(wasCancelled){clearClip();text(failure||'Recording discarded. Nothing was uploaded or saved.');}
     else if(bytes.length){
      blob=new Blob(bytes,{type:nextRecorder.mimeType||mime});url=URL.createObjectURL(blob);
-     status.dataset.mime=blob.type;status.dataset.bytes=String(blob.size);status.dataset.durationLimit='10';
-     text('Video ready · choose Download video to save it to your device.');
+     status.dataset.mime=blob.type;status.dataset.bytes=String(blob.size);status.dataset.durationLimit='10';status.dataset.width=String(nextCanvas.width);status.dataset.height=String(nextCanvas.height);
+     const format=blob.type.startsWith('video/mp4')?'MP4':'WebM';
+     download.textContent=`Download ${format}`;
+     text(`${format} video ready · choose Download ${format} to save it to your device.${format==='MP4'&&blob.type.includes('vp9')?' This browser used VP9; some phone video players may not support that codec.':''}`);
     }else{text('No video frames were recorded. Try again.');}
     ui();
    });
    nextRecorder.start(250);started=performance.now();clearClip();status.dataset.stopReason='';status.dataset.mime='';status.dataset.bytes='';
    deadline=setTimeout(()=>finish(false,'limit'),CAPTURE_WINDOW_MS);raf=requestAnimationFrame(frame);
-   if(typeof track.requestFrame==='function')track.requestFrame();ui();text('Recording 1/10 s · saved only on this device');
+       if(typeof track.requestFrame==='function')track.requestFrame();ui();
+    const format=selectRecordingType()?.startsWith('video/mp4')?'MP4':'WebM';
+    text(`Recording 1/10 s · ${format} · high quality · local only`);
   }catch(error){
    if(nextRecorder&&nextRecorder.state!=='inactive'){try{nextRecorder.stop();}catch{}}
    if(nextCapture)nextCapture.getTracks().forEach(t=>t.stop());releaseCapture();recorder=null;finishing=false;parts=[];ui();text('This browser could not start video recording. Try Chrome, Edge, or Safari.');
@@ -98,6 +105,6 @@ export function createLocalRecorder({record,discard,download,status,canRecord,pa
  record.addEventListener('click',()=>active()?finish(false,'manual'):start());discard.addEventListener('click',cancel);download.addEventListener('click',save);
  document.addEventListener('visibilitychange',()=>{if(document.hidden&&(active()||finishing))finish(true,'hidden');});
  window.addEventListener('pagehide',()=>{if(active()||finishing)finish(true,'pagehide');clearClip();});
- ui();text(available?'Up to 10 seconds · video only · local device download':'Video recording is unavailable in this browser.');
+ ui();text(available?`${selectRecordingType().startsWith('video/mp4')?'MP4 preferred':'MP4 unsupported here · WebM available'} · high quality · 10s max · local download`:'Video recording is unavailable in this browser.');
  return {cancelActive(){if(active()||finishing)finish(true,'camera-close');},isRecording:()=>Boolean(active()),refresh:ui};
 }

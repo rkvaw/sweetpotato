@@ -1,4 +1,4 @@
-import {stat,writeFile} from 'node:fs/promises';
+import {stat,writeFile,readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 // All clips in this suite contain simulated video only and are written to the test folder.
 export async function runRecordingChecks(t){
@@ -22,11 +22,15 @@ export async function runRecordingChecks(t){
  assert.ok(await E('window.__videoBlobs.at(-1).blob.size>1000'));
  assert.ok(await E('window.__recordStreams.every(s=>s.getTracks().every(t=>t.kind==="video"&&t.readyState==="ended"))'));
  let completed=waitDownload();await click('ar-download-video');const manual=await completed;
- assert.ok(/\.mp4$|\.webm$/.test(manual.suggestedFilename));assert.ok((await stat(resolve(out,'downloads',manual.suggestedFilename))).size>1000);
+ assert.ok(manual.suggestedFilename.endsWith('.mp4'));
+ const fileBytes=await readFile(resolve(out,'downloads',manual.suggestedFilename));assert.ok(fileBytes.length>1000);assert.equal(fileBytes.toString('ascii',4,8),'ftyp');
+ assert.ok(await E('document.getElementById("ar-record-status").dataset.mime.startsWith("video/mp4")'));
+ assert.equal(await E('document.getElementById("ar-download-video").textContent'),'Download MP4');
  report('Manual Stop produces a video-only clip and Download saves an actual local file');
  // Validate video playback and actual duration through the browser-created Blob.
- const duration=async()=>E(`new Promise((resolve,reject)=>{const item=window.__videoBlobs.at(-1),v=document.createElement('video');v.muted=true;v.onloadedmetadata=()=>{if(Number.isFinite(v.duration)){resolve({duration:v.duration,type:item.blob.type});v.src='';}else{v.onseeked=()=>{resolve({duration:v.duration,type:item.blob.type});v.src='';};v.currentTime=1e6;}};v.onerror=()=>reject(Error('Recorded clip did not decode'));v.src=item.url;})`);
- const short=await duration();assert.ok(short.duration>0&&short.duration<=4,JSON.stringify(short));
+ const duration=async()=>E(`new Promise((resolve,reject)=>{const item=window.__videoBlobs.at(-1),v=document.createElement('video');v.muted=true;v.onloadedmetadata=()=>{if(Number.isFinite(v.duration)){resolve({duration:v.duration,type:item.blob.type,width:v.videoWidth,height:v.videoHeight});v.src='';}else{v.onseeked=()=>{resolve({duration:v.duration,type:item.blob.type,width:v.videoWidth,height:v.videoHeight});v.src='';};v.currentTime=1e6;}};v.onerror=()=>reject(Error('Recorded clip did not decode'));v.src=item.url;})`);
+ const short=await duration();assert.ok(short.duration>0&&short.duration<=4,JSON.stringify(short));assert.equal(Math.max(short.width,short.height),1920);assert.ok(short.type.startsWith('video/mp4'));
+ report('Genuine MP4 container decodes at the improved 1920-pixel long-edge resolution');
  await click('ar-record');await until('document.getElementById("ar-record").getAttribute("aria-pressed")==="true"');
  await until('!document.getElementById("ar-download-video").disabled');
  assert.equal(await E('document.getElementById("ar-record-status").dataset.stopReason'),'limit');

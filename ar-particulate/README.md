@@ -21,7 +21,9 @@ Use a direct HTTPS site in Chrome/Edge, or localhost for preview. Physical iPhon
 
 Record video captures the camera plus the current AR overlay through a local canvas, with no audio. Stop early or allow the automatic cutoff; the capture window is 9.7 seconds with encoder headroom for a maximum ten-second clip. Download video requests a local MP4/WebM file via the browser, not a GitHub/server upload. Cancel discards unfinished video, and Discard clears a completed clip from this page's memory. A new recording replaces the previous in-memory clip. Closing/hiding/leaving cancels an unfinished clip. A finished clip remains available until it is cleared or the page reloads; already downloaded files are not deleted by Discard.
 
-WebM is preferred when supported, with MP4 for browsers offering only MP4 recording. Reported codec support can still fail at runtime; errors leave the camera working. On mobile, browser downloads may be in Files/Downloads or open a preview with Save/Share. Unsupported recording shows a message and leaves camera effects usable. Filters are unchanged. Export uses a bounded canvas (long edge up to 1280 px) and modest bitrate. It requests no microphone or hosting endpoint.
+MP4 is preferred when supported, with a clearly labelled WebM fallback. This is genuine MP4 recording, not renaming a WebM file. The native browser chooses the codec: H.264 offers wider phone/player compatibility, but Linux Chromium here records VP9 in MP4. The .mp4 extension alone cannot guarantee playback in every player. Reported codec support can still fail at runtime; errors leave the camera working. On mobile, downloads may be in Files/Downloads or open a preview with Save/Share. Filters are unchanged.
+
+High-quality capture requests up to 1920×1080/30 fps. Export is bounded to a 1920-pixel long edge, samples up to 30 fps and asks for a 12 Mbps bitrate. Source/device capability may be lower; scaling does not add detail. Output follows panel aspect ratio. The ten-second cap is retained, with a 24 MB memory guard. No microphone, upload, external encoder or server conversion is involved.
 
 ## Technical limits
 

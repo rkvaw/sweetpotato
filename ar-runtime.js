@@ -1,6 +1,6 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
-import {createTraceRenderer} from './ar-trace.js?v=21';
-import {createLocalRecorder} from './ar-recorder.js?v=21';
+import {createTraceRenderer} from './ar-trace.js?v=22';
+import {createLocalRecorder} from './ar-recorder.js?v=22';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -196,7 +196,7 @@ function makeWorker(){
  if(worker)return true;
  if(!window.Worker){fallbackWorker=true;return false;}
  try{
-  worker=new Worker(new URL('./ar-worker.js?v=21',import.meta.url));
+  worker=new Worker(new URL('./ar-worker.js?v=22',import.meta.url));
   worker.addEventListener('message',({data:r})=>{
    if(r.generation!==sceneEpoch||mode!=='live')return;
    pending=false;if(!effects||!strength)return;
@@ -287,7 +287,7 @@ async function requestCamera(next,switching=false){
  $('start').textContent='Cancel camera request';$('start').disabled=false;$('camera').disabled=true;
  cancelCapture();
  try{
-  const options={facingMode:switching?{exact:next}:{ideal:next},width:{ideal:1280},resizeMode:{ideal:'none'},frameRate:{ideal:30,max:30}};
+  const options={facingMode:switching?{exact:next}:{ideal:next},width:{ideal:1920},height:{ideal:1080},resizeMode:{ideal:'none'},frameRate:{ideal:30,max:30}};
   let result;
   try{result=await media.getUserMedia({video:options,audio:false});}
   catch(e){
