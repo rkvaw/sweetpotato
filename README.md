@@ -6,7 +6,7 @@ Full one-page personal site. The AR camera stays inside the portfolio: click **E
 
 Download and extract the ZIP. On `https://github.com/rkvaw/sweetpotato`, select **petsite** → Add file → Upload files. Upload the contents **inside** the extracted sweetpotato folder to the repository root, including all folders and updated files. Commit to petsite. Existing GitHub Pages settings stay the same; check its deployment under Actions. Then open `https://rkvaw.github.io/sweetpotato/` and force-refresh (Mac: Command+Shift+R).
 
-The full ZIP includes index.html, ar-loader.js, ar-runtime.js, **ar-trace.js**, ar-worker.js, ar-camera.css, ar-section.css, scenes.js, music.js, ar-particulate/ and assets/. Runtime version is **v20**. The agent has not changed the GitHub repository or live site. No build, API keys, passwords, hosting change or merge to main is needed.
+The full ZIP includes index.html, ar-loader.js, ar-runtime.js, **ar-recorder.js**, **ar-trace.js**, ar-worker.js, ar-camera.css, ar-section.css, scenes.js, music.js, ar-particulate/ and assets/. Runtime version is **v21**. The agent has not changed the GitHub repository or live site. No build, API keys, passwords, hosting change or merge to main is needed.
 
 ## What changed
 
@@ -22,6 +22,17 @@ The reference-inspired frames are based on actual 2D edge measurements, not comp
 Camera access begins only after the Enable camera click and browser permission. Permission denial offers retry guidance and a camera-free sample, not a bypass. Close, Escape, Stop camera, hiding the tab or leaving the page stop capture. Returning never automatically reopens it. Mode switching reuses the same stream. Music/scenery pause behind the panel; only previously enabled scenery resumes on closing, not music.
 
 Frames are processed locally. No microphone, external model/API, video upload, analytics, cookies, storage, account or spreadsheet access is added. Save photo is an explicit local download; avoid sensitive surroundings. Hosting still receives normal page/asset requests. HTTPS (GitHub Pages) or localhost is needed. No physical iPhone/Pixel/Safari testing is claimed.
+
+## Record and download on your device
+
+1. Enable the camera (or sample) in the inline panel.
+2. Click **Record video · 10s max**. The clip includes the camera image and rendered AR effects, not the portfolio page controls. No microphone or music track is added.
+3. Click **Stop recording** early, or let the automatic cutoff stop it. The capture window is 9.7 seconds to leave encoder headroom for the **10-second maximum**; individual browser codecs can round timestamps differently.
+4. Once it says Video ready, click **Download video**. It saves through the browser to the visitor's device, usually Downloads; on a phone it may open a preview where Save/Share stores it in Files or the browser's download location.
+
+Nothing is written to GitHub, a repository, a server, or an account. The clip lives only in this page's memory until Download, Discard, a new recording or reload. **Cancel recording** discards an unfinished clip. **Discard video** clears a finished clip from page memory (it cannot delete a file already downloaded). Closing/hiding/leaving the camera cancels an unfinished recording, while a finished clip remains available for download until cleared/reloaded.
+
+The browser uses WebM when supported, with MP4 for browsers that only support an MP4 encoder. A reported encoder can still fail at runtime; a clear error leaves the camera working. Unsupported recording is clearly disabled and does not break camera effects. Export is video-only, capped to a 1280-pixel long edge with a modest bitrate. No new filters are added; Focus Lens filters and existing tracing effects are unchanged. Recording may still be unavailable on some devices/browser versions—physical iPhone/Android capture testing is not claimed.
 
 ## Existing portfolio
 

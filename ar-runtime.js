@@ -1,5 +1,6 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
-import {createTraceRenderer} from './ar-trace.js?v=20';
+import {createTraceRenderer} from './ar-trace.js?v=21';
+import {createLocalRecorder} from './ar-recorder.js?v=21';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -195,7 +196,7 @@ function makeWorker(){
  if(worker)return true;
  if(!window.Worker){fallbackWorker=true;return false;}
  try{
-  worker=new Worker(new URL('./ar-worker.js?v=20',import.meta.url));
+  worker=new Worker(new URL('./ar-worker.js?v=21',import.meta.url));
   worker.addEventListener('message',({data:r})=>{
    if(r.generation!==sceneEpoch||mode!=='live')return;
    pending=false;if(!effects||!strength)return;
@@ -240,6 +241,7 @@ function scheduleVideo(){
  frameHandle=camera.requestVideoFrameCallback?camera.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
 }
 function cancelCapture(){
+ localRecording.cancelActive();
  if(frameHandle){camera.cancelVideoFrameCallback?camera.cancelVideoFrameCallback(frameHandle):cancelAnimationFrame(frameHandle);frameHandle=0;}
  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
  camera.pause();camera.srcObject=null;resetScene();
@@ -480,13 +482,19 @@ function tick(now){
  if(!document.hidden)render(now);
  sceneRaf=requestAnimationFrame(tick);
 }
-function photo(){
- const p=Make(Math.round(W*D),Math.round(H*D)),C=p.getContext('2d');C.scale(D,D);
+function paintExport(output){
+ const C=output.getContext('2d'),scale=Math.min(output.width/W,output.height/H),ox=(output.width-W*scale)/2,oy=(output.height-H*scale)/2;
+ C.setTransform(1,0,0,1,0,0);C.clearRect(0,0,output.width,output.height);C.fillStyle='#0a1522';C.fillRect(0,0,output.width,output.height);
+ C.save();C.translate(ox,oy);C.scale(scale,scale);
  if(mode==='live'){
-  if(camera.readyState<2){report('Wait for the camera to finish opening.');return;}
-  const r=sourceRect();C.fillStyle='#0a1522';C.fillRect(0,0,W,H);C.save();if('filter' in C)C.filter=cameraGrade;if(mirrored){C.translate(W,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
+  if(camera.readyState<2){C.restore();throw Error('Camera not ready');}
+  const r=sourceRect();C.save();if('filter' in C)C.filter=cameraGrade;if(mirrored){C.translate(W,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
  }else C.drawImage(scene,0,0,W,H);
- C.drawImage(surface,0,0,W,H);
+ C.drawImage(surface,0,0,W,H);C.restore();
+}
+function photo(){
+ const p=Make(Math.round(W*D),Math.round(H*D));
+ try{paintExport(p);}catch{report('Wait for the camera to finish opening.');return;}
  p.toBlob(blob=>{
   if(!blob){report('The browser could not save this image.');return;}
   const href=URL.createObjectURL(blob),a=document.createElement('a');a.href=href;a.download='living-digital-reality.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(href),6000);
@@ -508,6 +516,8 @@ frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('popover').hidden){
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||starting)){leave();$('entry-error').textContent='Camera paused when you left the page.';}lastTick=0;});
 window.addEventListener('pagehide',()=>{stopCamera();if(worker)worker.terminate();worker=null;if(sceneRaf)cancelAnimationFrame(sceneRaf);});
 window.addEventListener('pageshow',e=>{if(e.persisted&&dialog.open)closePanel();});
+const localRecording=createLocalRecorder({record:$('record'),discard:$('discard-video'),download:$('download-video'),status:$('record-status'),
+ canRecord:()=>dialog.open&&['live','demo'].includes(mode)&&(mode!=='live'||camera.readyState>=2),paint:paintExport,width:()=>W,height:()=>H});
 bindModes();screen();
 
 function closePanel(){

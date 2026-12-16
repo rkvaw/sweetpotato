@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { runChecks } from './ui-checks.mjs';
 import { runCameraChecks } from './camera-checks.mjs';
+import { runRecordingChecks } from './recording-checks.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = resolve(root, 'test-results');
 await mkdir(out, { recursive: true });
@@ -41,11 +42,15 @@ try {
   await new Promise((done, reject) => { socket.addEventListener('open',done,{once:true}); socket.addEventListener('error',reject,{once:true}); });
   let counter = 0, session;
   const pending = new Map(), events = new Map();
+  const downloadStarts=new Map(),completedDownloads=[],downloadWaiters=[];
+  const waitDownload=()=>completedDownloads.length?Promise.resolve(completedDownloads.shift()):new Promise(done=>downloadWaiters.push(done));
   send = (method, params = {}, browser = false) => new Promise((done,reject) => { const id=++counter; pending.set(id,{done,reject}); socket.send(JSON.stringify({id,method,params,...(!browser && session ? {sessionId:session} : {})})); });
   const once = method => new Promise(done => { const list=events.get(method)||[]; list.push(done); events.set(method,list); });
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data);
     if(message.id) { const p=pending.get(message.id); if(p) { pending.delete(message.id); message.error?p.reject(new Error(JSON.stringify(message.error))):p.done(message.result); } return; }
+    if(message.method==='Browser.downloadWillBegin')downloadStarts.set(message.params.guid,message.params);
+    if(message.method==='Browser.downloadProgress'&&message.params.state==='completed'){const data={...downloadStarts.get(message.params.guid),...message.params};downloadWaiters.length?downloadWaiters.shift()(data):completedDownloads.push(data);}
     if(message.method==='Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
     if(message.method==='Network.responseReceived' && message.params.response.status>=400) httpErrors.push(message.params.response.url);
     if(message.method==='Fetch.requestPaused') { const {url}=message.params.request; requests.push(url); const local=url.startsWith(origin+'/'); send(local?'Fetch.continueRequest':'Fetch.failRequest',{requestId:message.params.requestId,...(!local?{errorReason:'BlockedByClient'}:{})}).catch(e=>errors.push(e.message)); }
@@ -64,17 +69,24 @@ try {
   const click = async id => { const point=await evaluate(`(()=>{ const r=document.getElementById(${JSON.stringify(id)}).getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}; })()`); await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...point}); await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...point}); };
   const key = async (name, code=name, modifiers=0) => { const keyCode=({Enter:13,Escape:27,Tab:9,ArrowDown:40,ArrowUp:38,k:75})[name]||0; await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:name,code,modifiers,windowsVirtualKeyCode:keyCode}); if(name==='Enter') await send('Input.dispatchKeyEvent',{type:'char',key:name,code,text:'\r',windowsVirtualKeyCode:13}); await send('Input.dispatchKeyEvent',{type:'keyUp',key:name,code,modifiers,windowsVirtualKeyCode:keyCode}); await settle(); };
   const screenshot = async (name,full=false) => { const metrics=await send('Page.getLayoutMetrics'); const clip=full?{x:0,y:0,width:metrics.cssContentSize.width,height:metrics.cssContentSize.height,scale:1}:undefined; const data=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:full,...(clip?{clip}:{})}); await writeFile(resolve(out,name),Buffer.from(data.data,'base64')); };
-  timer=setTimeout(()=>chrome.kill('SIGKILL'),180000);
+  timer=setTimeout(()=>chrome.kill('SIGKILL'),240000);
+  await mkdir(resolve(out,'downloads'),{recursive:true});
+  await send('Browser.setDownloadBehavior',{behavior:'allow',downloadPath:resolve(out,'downloads'),eventsEnabled:true},true);
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__portfolioMediaCalls=[]; if(navigator.mediaDevices?.getUserMedia){const native=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=(options)=>{window.__portfolioMediaCalls.push(options);return native(options);};}` });
-  await runChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests});
-  await send('Emulation.setScriptExecutionDisabled', { value: false });
-  await runCameraChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests,once,origin});
+  if (!process.env.TEST_RECORD_ONLY) {
+    await runChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests});
+    await send('Emulation.setScriptExecutionDisabled', { value: false });
+    await runCameraChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests,once,origin});
+  }
+  await runRecordingChecks({assert,send,evaluate,settle,delay,until,navigate,viewport,click,key,screenshot,report,requests,once,origin,waitDownload,out});
   assert.deepEqual(errors,[]); assert.deepEqual(httpErrors,[]); assert.ok(requests.every(url=>url.startsWith(origin+'/')));
   report('No JavaScript exceptions, HTTP errors, or third-party runtime requests');
   await writeFile(resolve(out,'report.json'),JSON.stringify({passed:true,checks,errors,httpErrors,localOnly:true},null,2));
   console.log(`\n${checks.length} checks passed.`);
 } catch(error) {
-  await writeFile(resolve(out,'report.json'),JSON.stringify({passed:false,checks,errors,httpErrors,failure:error.message},null,2)); throw error;
+  let diagnostic=null;
+  try{diagnostic=await send('Runtime.evaluate',{expression:`(()=>({mode:document.getElementById('ar-view')?.dataset.mode,status:document.getElementById('ar-record-status')?.textContent,recordData:{...document.getElementById('ar-record-status')?.dataset},record:document.getElementById('ar-record')?.outerHTML,supported:typeof MediaRecorder!=='undefined'?['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp8'].map(t=>[t,MediaRecorder.isTypeSupported(t)]):null}))()`,returnByValue:true});}catch{}
+  await writeFile(resolve(out,'report.json'),JSON.stringify({passed:false,checks,errors,httpErrors,failure:error.message,diagnostic},null,2)); console.error(JSON.stringify(diagnostic)); throw error;
 } finally {
   clearTimeout(timer);
   if(socket?.readyState===WebSocket.OPEN) { try { await send('Browser.close',{},true); } catch{} socket.close(); }

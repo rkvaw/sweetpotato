@@ -17,6 +17,12 @@ Close, Escape, Stop camera, leaving the page, or hiding the tab stop camera trac
 
 Use a direct HTTPS site in Chrome/Edge, or localhost for preview. Physical iPhone/Pixel/Safari behaviour is not verified. If permission is denied, the panel offers retry guidance and a local sample, not a bypass. Optional `python3 -m http.server 8000 --bind 127.0.0.1` from the extracted root is sufficient; start.py is not required.
 
+## Video recording
+
+Record video captures the camera plus the current AR overlay through a local canvas, with no audio. Stop early or allow the automatic cutoff; the capture window is 9.7 seconds with encoder headroom for a maximum ten-second clip. Download video requests a local MP4/WebM file via the browser, not a GitHub/server upload. Cancel discards unfinished video, and Discard clears a completed clip from this page's memory. A new recording replaces the previous in-memory clip. Closing/hiding/leaving cancels an unfinished clip. A finished clip remains available until it is cleared or the page reloads; already downloaded files are not deleted by Discard.
+
+WebM is preferred when supported, with MP4 for browsers offering only MP4 recording. Reported codec support can still fail at runtime; errors leave the camera working. On mobile, browser downloads may be in Files/Downloads or open a preview with Save/Share. Unsupported recording shows a message and leaves camera effects usable. Filters are unchanged. Export uses a bounded canvas (long edge up to 1280 px) and modest bitrate. It requests no microphone or hosting endpoint.
+
 ## Technical limits
 
 Tracking uses tiny grayscale frames and validated patch correspondence, not a trained recognition model. Fast motion, textureless surfaces, rotation, occlusion or large inter-frame displacement can lose points. Output stops/fades when measurements are stale. Camera analysis budgets remain capped. Reduced motion disables particle animation/flash; camera measurements can still update with real scene changes.

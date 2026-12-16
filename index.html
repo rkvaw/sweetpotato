@@ -7,14 +7,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
   <meta name="description" content="Ramesh Vawadra — firmware developer. A personal portfolio with selected projects, experience, and quiet pixel-art scenes.">
   <title>Ramesh Vawadra — A personal journal</title>
-  <link rel="icon" href="./favicon.svg?v=20" type="image/svg+xml">
-  <link rel="stylesheet" href="./journal.css?v=20">
-  <script src="./app.js?v=20" defer></script>
-  <script src="./scenes.js?v=20" defer></script>
-  <script src="./music.js?v=20" defer></script>
-  <link rel="stylesheet" href="./ar-section.css?v=20">
-  <link rel="stylesheet" href="./ar-camera.css?v=20">
-  <script src="./ar-loader.js?v=20" defer></script>
+  <link rel="icon" href="./favicon.svg?v=21" type="image/svg+xml">
+  <link rel="stylesheet" href="./journal.css?v=21">
+  <script src="./app.js?v=21" defer></script>
+  <script src="./scenes.js?v=21" defer></script>
+  <script src="./music.js?v=21" defer></script>
+  <link rel="stylesheet" href="./ar-section.css?v=21">
+  <link rel="stylesheet" href="./ar-camera.css?v=21">
+  <script src="./ar-loader.js?v=21" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -51,7 +51,7 @@
         <section class="launch" id="ar-launch" aria-label="Camera permission status"><h2>Allow camera to begin.</h2><p>Frames stay on your device. No microphone or uploads.</p><div class="entry-actions"><button class="primary" type="button" id="ar-start">Enable camera</button><button class="quiet" type="button" id="ar-demo">Use sample instead</button></div><p class="error" id="ar-entry-error" role="status"></p></section>
         <div class="focus-panel" id="ar-focus-panel" hidden><label for="ar-zoom">Lens zoom <output id="ar-zoom-value">2×</output></label><input id="ar-zoom" type="range" min="1.5" max="4" step="0.1" value="2"><label for="ar-filter">Lens filter</label><select id="ar-filter"><option value="normal">Natural</option><option value="mono">Monochrome</option><option value="invert">Invert</option><option value="thermal">Thermal tint</option><option value="edge">Edge view</option></select><button id="ar-clear-focus" class="quiet" type="button">Clear selection</button><p id="ar-focus-status" role="status">Tap an edge to select a feature.</p></div>
         <div class="trace-panel" id="ar-trace-panel"><details><summary>Tracing details</summary><label><input id="ar-trace-labels" type="checkbox" checked> Coordinates</label><label><input id="ar-trace-wires" type="checkbox" checked> Connections</label><label><input id="ar-trace-edges" type="checkbox" checked> Edge paths</label><label for="ar-trace-detail">Frame density</label><select id="ar-trace-detail"><option value="balanced">Balanced</option><option value="dense">Detailed</option></select><p>Frames bound measured edge patches, not recognised objects.</p></details></div>
-        <div class="bottom"><div class="decknote" id="ar-deck-detail">Local 2D feature tracking</div><div class="controls" id="ar-controls" hidden><div class="icons"><button class="icon" type="button" id="ar-camera-switch" aria-label="Switch camera">↺ Camera</button><button class="icon" type="button" id="ar-fx" aria-label="Effects" aria-pressed="true">✧ Effects</button><button class="icon" type="button" id="ar-photo">Save photo</button><button class="icon" type="button" id="ar-settings" aria-expanded="false" aria-controls="ar-popover">Controls</button></div><div id="ar-popover" class="popover" hidden><label for="ar-amount">Effect intensity <output id="ar-level">78%</output></label><input type="range" id="ar-amount" min="0" max="100" value="78"><div class="framing" id="ar-framing" hidden><p>Camera framing</p><div class="fit-actions" role="group" aria-label="Camera framing"><button class="quiet" type="button" id="ar-fit-full" aria-pressed="true">Full frame</button><button class="quiet" type="button" id="ar-fit-fill" aria-pressed="false">Fill screen</button></div></div><button class="quiet" type="button" id="ar-exit">Stop camera</button></div><div id="ar-message" class="message" role="status"></div></div></div>
+        <div class="bottom"><div class="decknote" id="ar-deck-detail">Local 2D feature tracking</div><div class="controls" id="ar-controls" hidden><div class="icons"><button class="icon" type="button" id="ar-camera-switch" aria-label="Switch camera">↺ Camera</button><button class="icon" type="button" id="ar-fx" aria-label="Effects" aria-pressed="true">✧ Effects</button><button class="icon" type="button" id="ar-photo">Save photo</button><button class="icon" type="button" id="ar-settings" aria-expanded="false" aria-controls="ar-popover">Controls</button></div><div class="video-tools" aria-label="Local video recording"><button class="icon record-video" type="button" id="ar-record" aria-pressed="false" aria-describedby="ar-record-status">Record video · 10s max</button><button class="icon" type="button" id="ar-discard-video" disabled>Cancel recording</button><button class="icon" type="button" id="ar-download-video" disabled>Download video</button></div><output id="ar-record-status" class="record-status" aria-live="off">Up to 10 seconds · video only · local device download</output><div id="ar-popover" class="popover" hidden><label for="ar-amount">Effect intensity <output id="ar-level">78%</output></label><input type="range" id="ar-amount" min="0" max="100" value="78"><div class="framing" id="ar-framing" hidden><p>Camera framing</p><div class="fit-actions" role="group" aria-label="Camera framing"><button class="quiet" type="button" id="ar-fit-full" aria-pressed="true">Full frame</button><button class="quiet" type="button" id="ar-fit-fill" aria-pressed="false">Fill screen</button></div></div><button class="quiet" type="button" id="ar-exit">Stop camera</button></div><div id="ar-message" class="message" role="status"></div></div></div>
       </div>
     </div>
   </dialog>
