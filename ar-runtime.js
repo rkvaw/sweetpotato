@@ -1,9 +1,10 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=27';
-import {createFaceFollow} from './ar-object/face-follow.js?v=26';
-import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=26';
+import {createObjectMode} from './ar-object/object-mode.js?v=28';
+import {createFaceFollow} from './ar-object/face-follow.js?v=28';
+import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=28';
+import {createPerfReadout} from './ar-object/perf-readout.js?v=28';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -110,7 +111,7 @@ const $=id=>document.getElementById(id==='camera'?'ar-camera-switch':'ar-'+id), 
 const scene=$('scene'), surface=$('effects'), G=scene.getContext('2d'), E=surface.getContext('2d');
 const thumb=Make(112,84), thumbctx=thumb.getContext('2d',{willReadFrequently:true});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const preview=createPreviewBudget(isPhonePreview());
+const preview=createPreviewBudget(isPhonePreview()), perf=createPerfReadout();
 frame.dataset.preview=preview.mobile?'phone':'desktop';
 let W=0,H=0,D=1,mode='entry',effects=true,strength=.78,mirrored=false,facing='environment';
 let tracks=new Map(), motes=[], worker=null,pending=false,cancelToken=0,sceneEpoch=0,stream=null,starting=false,analysisAt=-Infinity,lastSource=-1;
@@ -557,13 +558,20 @@ function render(now,force=false){
  else if(mode==='demo')drawMode(now,strength);else demoEffects(t,strength);
  E.restore();
 }
+function readPerformance(now){
+ const p=perf.tick(now,mode==='live'&&!$('popover').hidden&&$('performance').open,camera);
+ if(!p)return;
+ const s=objectMode.cameraStats();
+ const worker=(state,ms)=>`${state}${ms?` · ~${ms} ms`:''}`;
+ $('performance-info').textContent=`${camera.videoWidth}×${camera.videoHeight} · ${preview.profile().name}\nPreview ${p.video===null?'—':`${p.video} fps`} · UI ${p.ui} fps\nDetector ${worker(s.detector,s.detectMs)}\nMask ${worker(s.mask,s.maskMs)}${s.sampling?'\nFrame conversion retrying':''}`;
+}
 function tick(now){
  if(lastTick){const ratio=clamp(16.7/(now-lastTick),.1,1);fps+=.075*(ratio-fps);}
  lastTick=now;
  if(!document.hidden){
   if(mode==='live'&&stream){if(preview.observe(now))resize();updateFace(now);}
   if(effectMode==='object')objectMode.tick(now);
-  render(now);
+  render(now);readPerformance(now);
  }
  sceneRaf=requestAnimationFrame(tick);
 }

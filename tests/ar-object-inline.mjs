@@ -6,7 +6,8 @@ const PHONE=process.argv.includes('--phone');
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/);
-assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=27"/);
+assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=28"/);
+assert.match(html, /id="site-version">v0\.0\.28</);
 assert.doesNotMatch(html, /<iframe\b|focus lens|mode-help|ar-deck-detail|01 \/ Object Glitch|02 \/ Baby Tracing/i);
 const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
 let now = 100, nextRaf = 0, frameId = 0, opened = 0, requests = [], rafs = new Map();
@@ -14,7 +15,7 @@ const realPerformance = globalThis.performance;
 const gradients = {addColorStop() {}};
 function context() {
  return new Proxy({createRadialGradient: () => gradients, createLinearGradient: () => gradients,
-  measureText: s => ({width: s.length * 5}), getImageData(x, y, w, h) {
+  measureText: s => ({width: s.length * 5}), createImageData:(width,height)=>({width,height,data:new Uint8ClampedArray(width*height*4)}), getImageData(x, y, w, h) {
    const data = new Uint8ClampedArray(w * h * 4);
    for (let i = 0; i < data.length; i += 4) {data[i] = i * 9 % 256; data[i+1] = i * 23 % 256; data[i+2] = i * 37 % 256; data[i+3] = 255;}
    return {data};
@@ -188,7 +189,16 @@ if(PHONE){
  assert.notEqual(m2,m3);assert.equal(m3.targetId,m1.targetId);assert.notDeepEqual(m3.point,m2.point);
  replyMask(earlyMask,m3);
  assert.equal(view.dataset.objectMask,'true');assert.equal(view.dataset.objectGlitch,'true','first valid mask paints without waiting for next frame');
- get('ar-close').click();assert.ok(quickTrack.stopped&&earlyDetector.terminated&&earlyMask.terminated);
- say('permission-time priming reads no frames; mobile early detections, same-target mask retry and first paint are sped up');
+ const tapOnly=get('ar-object-tap-only');tapOnly.checked=true;tapOnly.dispatchEvent(new Event('change'));
+ assert.ok(earlyDetector.terminated);assert.equal(camera.srcObject.getVideoTracks()[0],quickTrack);
+ assert.equal(view.dataset.objectDetector,'tap-only');const lightMask=findWorker('mask');assert.notEqual(lightMask,earlyMask);lightMask.emit({type:'ready'});
+ const tapArea=new Event('pointerdown');Object.defineProperties(tapArea,{clientX:{value:1280*.22},clientY:{value:720*.62}});
+ view.dispatchEvent(tapArea);await advance(16);
+ const tapped=last(lightMask).message;assert.equal(tapped.type,'segment');assert.ok(Math.abs(tapped.point.x-.22)<1e-8&&Math.abs(tapped.point.y-.62)<1e-8);
+ replyMask(lightMask,tapped);assert.equal(view.dataset.objectGlitch,'true');
+ get('ar-settings').click();get('ar-performance').open=true;for(let i=0;i<60;i++)await advance(16);
+ assert.match(get('ar-performance-info').textContent,/Detector off \(tap-only\)/);
+ get('ar-close').click();assert.ok(quickTrack.stopped&&earlyMask.terminated&&lightMask.terminated);
+ say('permission-time priming reads no frames; fast first paint, tap-only mask and optional diagnostics retain the same stream');
 }
 Object.defineProperty(globalThis,'performance',{configurable:true,value:realPerformance});

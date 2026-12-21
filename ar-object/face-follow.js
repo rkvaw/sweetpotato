@@ -1,6 +1,6 @@
 import {createFaceFraming} from './face-framing.js?v=25';
-import {DESKTOP_PREVIEW} from './preview-budget.js?v=26';
-import {createFrameSampler} from './frame-sampler.js?v=26';
+import {DESKTOP_PREVIEW} from './preview-budget.js?v=28';
+import {createFrameSampler} from './frame-sampler.js?v=28';
 
 export function createFaceFollow(onFailure,getProfile=()=>DESKTOP_PREVIEW) {
   const framing=createFaceFraming(),sampler=createFrameSampler();

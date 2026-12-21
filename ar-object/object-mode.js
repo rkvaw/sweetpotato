@@ -2,9 +2,9 @@
 // camera permission, source swapping and exports are owned by the portfolio dialog.
 import {inside, iou} from './overlay.js?v=5';
 import {ConfirmedObjects,TRACK_TTL_MS} from './confirmed-objects.js?v=25';
-import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=26';
-import {DESKTOP_PREVIEW} from './preview-budget.js?v=26';
-import {createFrameSampler} from './frame-sampler.js?v=26';
+import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=28';
+import {DESKTOP_PREVIEW} from './preview-budget.js?v=28';
+import {createFrameSampler} from './frame-sampler.js?v=28';
 
 const MODEL_TIMEOUT_MS = 30000;
 const FIRST_MASK_POINTS = [null,{x:.5,y:.63},{x:.62,y:.45}];
@@ -13,18 +13,20 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function createObjectMode({panel, frame, reduced, invalidate, getProfile=()=>DESKTOP_PREVIEW}) {
   const $ = id => panel.querySelector(`#ar-object-${id}`);
-  const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords');
+  const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords'), tapMode=$('tap-only');
   const tracker = new ConfirmedObjects(), selection = new MainTarget(), glitch = createObjectGlitch(), sampler = createFrameSampler();
-  let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
+  let input = null, still = false, paused = false, generation = 0, selectionVersion = 0, tapTarget=null, tapSerial=0;
   let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
   let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
   let maskAttempted = false, maskRejected = false, maskAttempts = 0, firstMaskReady = false, detectBurst = 0;
-  let lastUI = -Infinity, optionsKey = '', paintFailed = false, lastJob = '', latency = {detect:0,mask:0};
+  let lastUI = -Infinity, optionsKey = '', paintFailed = false, lastJob = '', latency = {detect:0,mask:0}, captureMisses={detect:0,mask:0};
 
   const dimensions = () => still ? [input?.naturalWidth, input?.naturalHeight] : [input?.videoWidth, input?.videoHeight];
   const wantsGlitch = () => enabled.checked && Number(strength.value) > 0 && !reduced.matches;
-  const objectsAt = now => tracker.visible(still ? lastDetection : now);
-  const targetAt = now => selection.choose(objectsAt(now), still ? lastDetection : now);
+  const objectsAt = now => tapMode.checked ? [] : tracker.visible(still ? lastDetection : now);
+  const targetAt = now => tapMode.checked ? tapTarget : selection.choose(objectsAt(now), still ? lastDetection : now);
+  const cameraStats = () => ({detector:tapMode.checked?'off (tap-only)':detector?.state||'idle', mask:segmenter?.state||'idle',
+    detectMs:Math.round(latency.detect),maskMs:Math.round(latency.mask),sampling:captureMisses.detect+captureMisses.mask});
   const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
   function currentMask(target, now) {
@@ -44,18 +46,22 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     const chosen = selection.manual ? String(selection.id) : 'auto';
     if (select.value !== chosen) select.value = chosen;
     select.disabled = !input || !options.length;
-    frame.dataset.objectDetector = detector?.state || 'idle';
+    $('auto').disabled=tapMode.checked;
+    frame.dataset.objectDetector = tapMode.checked?'tap-only':detector?.state || 'idle';
     frame.dataset.objectCount = String(objects.length);
     frame.dataset.objectTarget = target ? String(target.id) : '';
     frame.dataset.objectMask = String(Boolean(mask));
     const [w, h] = dimensions();
     const box = target?.box;
-    setText($('readout'), target ? `${target.label} · ${Math.round(target.score * 100)}% · #${target.id}${coords.checked ? ` · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : ''}` : '');
+    const objectText=target&&(tapMode.checked?'Tap mask':`${target.label} · ${Math.round(target.score * 100)}% · #${target.id}`);
+    setText($('readout'), target ? `${objectText}${coords.checked ? ` · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : ''}` : '');
     let text;
     if (paused) text = 'Effects paused.';
     else if (!input) text = 'Enable the camera or choose a sample or image.';
-    else if (detector?.state === 'failed') text = 'Object model unavailable. Baby Tracing still works.';
-    else if (detector?.state !== 'ready' || !detectionDone) text = 'Loading local object detection…';
+    else if (tapMode.checked&&segmenter?.state==='failed') text = 'Object mask unavailable in this browser.';
+    else if (tapMode.checked&&!target) text = 'Tap inside an object. Keep it near the tap.';
+    else if (!tapMode.checked&&detector?.state === 'failed') text = 'Object detector unavailable. Try Tap-only under Object controls.';
+    else if (!tapMode.checked&&(detector?.state !== 'ready' || !detectionDone)) text = 'Loading local object detection…';
     else if (!target) text = selection.manual ? 'Selected object lost. Choose Auto target to continue.' : '';
     else if (objectArea(target) >= .7) text = 'Target fills the view. Move back to use the effect.';
     else if (reduced.matches) text = 'Object detected · glitch off for reduced motion.';
@@ -83,8 +89,8 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     release(detector); release(segmenter); clearTimeout(busy?.timer);sampler.clear();
     detector = segmenter = null; busy = null;
     frame.dataset.objectGlitch = 'false';
-    tracker.clear(); selection.clear(); relativePoint = null;
-    invalidateMask(); detectionDone = false; detectBurst = 0; lastJob = ''; latency = {detect:0,mask:0};
+    tracker.clear(); selection.clear(); relativePoint = null; tapTarget=null;
+    invalidateMask(); detectionDone = false; detectBurst = 0; lastJob = ''; latency = {detect:0,mask:0};captureMisses={detect:0,mask:0};
     lastDetection = lastFrame = -Infinity;
     refresh(performance.now(), true);
   }
@@ -148,7 +154,9 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     return worker;
   }
   function prime() {
-    if(detector||document.hidden)return;
+    if(document.hidden)return;
+    if(tapMode.checked){if(!segmenter&&wantsGlitch())workerFor('mask');return;}
+    if(detector)return;
     workerFor('detect');
     // A phone warms the mask graph as soon as detection is ready, avoiding two
     // simultaneous initialisations. Priming needs no camera or picture frames.
@@ -166,23 +174,27 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     refresh(performance.now(), true);
   }
   async function capture(job, image, w, h) {
-    let bitmap;
+    let bitmap,submitting=false;
     try {
       bitmap = await sampler.sample(image,w,h,job.edge);
       if (busy !== job || generation !== job.generation) return;
+      captureMisses[job.kind]=0;
       if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }
-      job.timer = setTimeout(() => fail(job.worker), 10000);
+      submitting=true;job.timer = setTimeout(() => fail(job.worker), 10000);
       const request = job.kind === 'detect' ? {type: 'detect', timestamp: job.time, allowProbe:job.allowProbe} : {type: 'segment', targetId: job.id, box: job.box, point: job.point};
       job.worker.instance.postMessage({...request, bitmap, generation: job.generation}, [bitmap]);
       bitmap = null;
     } catch {
-      if (busy === job) fail(job.worker);
+      if(busy===job){
+        if(submitting||++captureMisses[job.kind]>=3)fail(job.worker);
+        else{busy=null;if(still&&job.kind==='mask')maskAttempted=false;}
+      }
     } finally { bitmap?.close(); }
   }
   function tick(now) {
     if (!input || document.hidden) return;
     refresh(now);
-    if (busy || detector?.state !== 'ready' || !still && (input.readyState < 2 || input.currentTime === lastFrame)) return;
+    if (busy || (!tapMode.checked&&detector?.state!=='ready') || !still && (input.readyState < 2 || input.currentTime === lastFrame)) return;
     const [w, h] = dimensions(); if (!w || !h) return;
     const target = targetAt(now);
     const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
@@ -195,7 +207,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     // once a target exists, and never queue multiple jobs on a slow phone.
     const detectEvery = acquiring ? Math.max(light?165:120,Math.min(375,latency.detect*1.25)) : Math.max(p.detectMs, Math.min(375, latency.detect * 1.7));
     const maskEvery = quickRetry ? Math.max(light?185:130,Math.min(520,latency.mask*1.25)) : Math.max(p.maskMs, Math.min(520, latency.mask * 1.65));
-    const detectDue = still ? !detectionDone : now - lastDetection >= detectEvery;
+    const detectDue = !tapMode.checked&&(still ? !detectionDone : now - lastDetection >= detectEvery);
     const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= maskEvery);
     if (!detectDue && !maskDue) return;
     const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || quickRetry || lastJob === 'detect') ? 'mask' : 'detect';
@@ -224,11 +236,12 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
       if (!paintFailed) crop = glitch.draw(ctx, {image: input, sourceWidth: w, sourceHeight: h, target,
         mask: objectAreaSafe(target) < .7 ? mask : null, rect: {x: rect.x, y: rect.y, w: rect.sw, h: rect.sh},
         mirrored, width, height, strength: amount * Number(strength.value) / 100, time: now,
-        enabled: wantsGlitch(), reduced: reduced.matches, edge:p.glitchEdge, refreshMs:p.glitchMs});
+        enabled: wantsGlitch(), reduced: reduced.matches, edge:p.glitchEdge, refreshMs:p.glitchMs,
+        fast:!still&&p.name!=='desktop'});
     } catch { paintFailed = true; }
     frame.dataset.objectGlitch = String(Boolean(crop));
     if (!target) return;
-    const box = target.box, text = `${target.label} · ${Math.round(target.score * 100)}%`;
+    const box = target.box, text = tapMode.checked?'Tap mask':`${target.label} · ${Math.round(target.score * 100)}%`;
     const label = coords.checked ? `${text} · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : text;
     const left = rect.x + (mirrored ? 1 - box.x - box.w : box.x) * rect.sw;
     const top = rect.y + box.y * rect.sh;
@@ -245,13 +258,25 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   function updateSelection() { invalidateMask(); refresh(performance.now(), true); invalidate(); }
   function pick(x, y) {
     if (!input || x < 0 || y < 0 || x >= 1 || y >= 1) return;
+    if(tapMode.checked){
+      // The rectangle here is only the segmenter's search region. It is never drawn.
+      const w=.46,h=.50,box={x:clamp(x-w/2,0,1-w),y:clamp(y-h/2,0,1-h),w,h};
+      tapTarget={id:1000000+(++tapSerial),label:'Tap mask',box};
+      relativePoint={x:(x-box.x)/w,y:(y-box.y)/h};
+      updateSelection();return;
+    }
     const now = performance.now(), objects = objectsAt(now).map(p => ({...p, box: p.observed || p.box}));
     if (!selection.select([x, y], objects, still ? lastDetection : now)) return;
     const box = objects.find(p => p.id === selection.id)?.box;
     if (box && inside([x, y], box)) relativePoint = {x: (x - box.x) / box.w, y: (y - box.y) / box.h};
     updateSelection();
   }
-  function auto() { selection.clear(); relativePoint = null; updateSelection(); }
+  function auto() { selection.clear(); relativePoint = null;tapTarget=null;updateSelection(); }
+  tapMode.addEventListener('change',()=>{
+    const source=input,wasStill=still;
+    if(!source){refresh(performance.now(),true);return;}
+    stop();start(source,wasStill);invalidate(true);
+  });
   select.addEventListener('change', () => {
     if (select.value === 'auto') { auto(); return; }
     const target = objectsAt(performance.now()).find(p => p.id === Number(select.value));
@@ -269,5 +294,5 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   });
   coords.addEventListener('change', () => { refresh(performance.now(), true); invalidate(); });
   reduced.addEventListener('change', updateSelection);
-  return {prime, start, stop, tick, draw, pick};
+  return {prime, start, stop, tick, draw, pick, cameraStats};
 }

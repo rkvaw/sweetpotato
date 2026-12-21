@@ -37,4 +37,8 @@ html:has(.ar-camera[open]),body.ar-open{overflow:hidden!important}.ar-camera{tou
 .ar-camera #ar-face-follow[aria-pressed=true]{background:#d8f4df;color:#153b35}
 .ar-camera .view[data-preview=phone] video{filter:none}
 @media(pointer:coarse){.ar-camera .mode-bar button,.ar-camera #ar-close,.ar-camera #ar-face-follow{min-height:44px}.ar-camera .popover{overscroll-behavior:contain;touch-action:pan-y}}
+#site-version{margin-left:.6em;white-space:nowrap;letter-spacing:.25px;text-transform:none;color:#77543e}
+.ar-camera .performance-readout{margin:10px 0 0;border-top:1px solid #b8dbcc40;padding-top:7px}
+.ar-camera .performance-readout summary{cursor:pointer;font-size:11px;min-height:28px;line-height:28px}
+.ar-camera .performance-readout output{display:block;white-space:pre-line;font:10px/1.65 ui-monospace,monospace;color:#cfe3d9}
 @supports not (height:100dvh){.ar-camera{height:100vh}}

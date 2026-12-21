@@ -2,11 +2,11 @@
 const desktop = Object.freeze({name:'desktop',dpr:2,pixels:Infinity,paintMs:0,
   detectEdge:576,maskEdge:384,detectMs:220,maskMs:300,faceEdge:320,faceMs:125,glitchEdge:384,glitchMs:166,
   traceEdge:288,traceMs:75,traceLimit:34,parallelWarmup:true});
-const phone = Object.freeze({name:'phone',dpr:1.25,pixels:1250000,paintMs:42,
-  detectEdge:480,maskEdge:352,detectMs:265,maskMs:360,faceEdge:288,faceMs:155,glitchEdge:300,glitchMs:220,
+const phone = Object.freeze({name:'phone',dpr:1.25,pixels:1250000,paintMs:33,
+  detectEdge:480,maskEdge:352,detectMs:265,maskMs:360,faceEdge:288,faceMs:155,glitchEdge:300,glitchMs:38,
   traceEdge:224,traceMs:110,traceLimit:24,parallelWarmup:false});
-const light = Object.freeze({name:'phone-light',dpr:1,pixels:850000,paintMs:56,
-  detectEdge:400,maskEdge:320,detectMs:340,maskMs:445,faceEdge:240,faceMs:190,glitchEdge:256,glitchMs:265,
+const light = Object.freeze({name:'phone-light',dpr:1,pixels:850000,paintMs:49,
+  detectEdge:400,maskEdge:320,detectMs:340,maskMs:445,faceEdge:240,faceMs:190,glitchEdge:256,glitchMs:58,
   traceEdge:176,traceMs:150,traceLimit:18,parallelWarmup:false});
 export const DESKTOP_PREVIEW = desktop;
 

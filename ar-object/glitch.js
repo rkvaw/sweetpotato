@@ -1,5 +1,6 @@
 // Single detector target. Never pretend a bounding box is an object segmentation mask.
 import {cleanBox,inside,iou} from './overlay.js?v=5';
+import {createStripCompositor} from './strip-compositor.js?v=28';
 export function validObjectMask(mask,target,time,staticImage=false){
  return mask&&target&&mask.targetId===target.id&&Number.isFinite(mask.time)&&Number.isFinite(time)&&time>=mask.time&&(staticImage||time-mask.time<850)&&iou(mask.box,target.box)>.78?mask:null;
 }
@@ -79,25 +80,34 @@ export function cropMask(mask,box,width,height){
  return out;
 }
 export function createObjectGlitch(){
- const crop=document.createElement('canvas'),read=crop.getContext('2d',{willReadFrequently:true});
- let lastKey='',lastTime=-Infinity,texture=null;
- function reset(){lastKey='';lastTime=-Infinity;texture=null;crop.width=crop.height=1;}
- function draw(ctx,{image,sourceWidth,sourceHeight,target,mask,rect,mirrored,width,height,strength,time,enabled,reduced,edge=384,refreshMs=166}){
+ const crop=document.createElement('canvas'),read=crop.getContext('2d',{willReadFrequently:true}),strips=createStripCompositor();
+ let lastKey='',lastTime=-Infinity,texture=null,failedFast=false;
+ function reset(){lastKey='';lastTime=-Infinity;texture=null;crop.width=crop.height=1;strips.reset();}
+ function draw(ctx,{image,sourceWidth,sourceHeight,target,mask,rect,mirrored,width,height,strength,time,enabled,reduced,edge=384,refreshMs=166,fast=false}){
   ctx.clearRect(0,0,width,height);
   if(!image||!target||!mask||mask.targetId!==target.id||!enabled||reduced||strength<=0){lastKey='';return null;}
   const b=cropBox(target.box,sourceWidth,sourceHeight);if(!b)return null;
   const left=rect.x+(mirrored?1-target.box.x-target.box.w:target.box.x)*rect.w,top=rect.y+target.box.y*rect.h,w=target.box.w*rect.w,h=target.box.h*rect.h;
   if(left+w<=0||left>=width||top+h<=0||top>=height)return null;
-  const key=`${target.id}/${sourceWidth}/${sourceHeight}/${strength}/${mask.time}/${edge}`;
+  const key=`${target.id}/${sourceWidth}/${sourceHeight}/${strength}/${mask.time}/${edge}/${fast}`;
   // Bounded partial-pixel effect: the live video remains the base image, not a stale crop.
-  if(key!==lastKey||time-lastTime>=refreshMs){
-   const scale=Math.min(1,edge/Math.max(b.w,b.h)),cw=Math.max(1,Math.round(b.w*scale)),ch=Math.max(1,Math.round(b.h*scale));
-   if(crop.width!==cw)crop.width=cw;
-   if(crop.height!==ch)crop.height=ch;
-   read.clearRect(0,0,cw,ch);read.drawImage(image,b.x,b.y,b.w,b.h,0,0,cw,ch);
-   const pixels=read.getImageData(0,0,crop.width,crop.height),alpha=cropMask(mask,target.box,crop.width,crop.height);
-   if(!alpha.some(v=>v>=160)){lastKey='';return null;}
-   pixels.data.set(glitchPixels(pixels.data,crop.width,crop.height,strength,(target.id*7919+Math.floor(time/500))>>>0,alpha));read.putImageData(pixels,0,0);texture=crop;lastKey=key;lastTime=time;
+  if(key!==lastKey||time-lastTime>=(fast&&failedFast?Math.max(166,refreshMs):refreshMs)){
+   const seed=(target.id*7919+Math.floor(time/500))>>>0;
+   if(fast&&!failedFast){
+    try{texture=strips.draw({image,sourceWidth,sourceHeight,box:target.box,mask,edge,strength,seed});}
+    catch{failedFast=true;strips.reset();}
+    if(!failedFast&&!texture){lastKey='';return null;}
+   }
+   if(!fast||failedFast){
+    const scale=Math.min(1,edge/Math.max(b.w,b.h)),cw=Math.max(1,Math.round(b.w*scale)),ch=Math.max(1,Math.round(b.h*scale));
+    if(crop.width!==cw)crop.width=cw;
+    if(crop.height!==ch)crop.height=ch;
+    read.clearRect(0,0,cw,ch);read.drawImage(image,b.x,b.y,b.w,b.h,0,0,cw,ch);
+    const pixels=read.getImageData(0,0,crop.width,crop.height),alpha=cropMask(mask,target.box,crop.width,crop.height);
+    if(!alpha.some(v=>v>=160)){lastKey='';return null;}
+    pixels.data.set(glitchPixels(pixels.data,crop.width,crop.height,strength,seed,alpha));read.putImageData(pixels,0,0);texture=crop;
+   }
+   lastKey=key;lastTime=time;
   }
   ctx.save();ctx.imageSmoothingEnabled=false;ctx.beginPath();ctx.rect(left,top,w,h);ctx.clip();
   if(mirrored){ctx.translate(left*2+w,0);ctx.scale(-1,1);}
