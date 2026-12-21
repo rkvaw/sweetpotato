@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "downloadedAtUtc": "2026-12-17",
+  "scope": "Public standalone prototype; public downloads on fresh faas-oss node only; no Meta repository files or runtime external requests",
+  "model": {
+    "name": "Google MediaPipe MagicTouch v1",
+    "url": "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite",
+    "gcsGenerationObserved": "1683146867404767",
+    "lastModifiedObserved": "2023-05-03T20:47:47Z",
+    "modified": false,
+    "associatedLabelsExtracted": ["background", "subject"],
+    "licenceStatementSource": "models/mask/MagicTouch-model-card.pdf, page 1: Apache License, Version 2.0",
+    "licenceNotInferredFromLabels": true
+  },
+  "runtime": {
+    "name": "@mediapipe/tasks-vision",
+    "version": "0.10.21",
+    "packageManifestAuthor": "mediapipe@google.com",
+    "packageManifestLicence": "Apache-2.0",
+    "url": "https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-0.10.21.tgz",
+    "tarballSha256": "343736570f433c0100ffc360dbe70f09cc502a5fc573f5cd95954692edc9cfde",
+    "separateLicenceNoticeInTarball": false,
+    "delegate": "CPU",
+    "existingVendorModified": false,
+    "npmDependencyInstalled": false,
+    "bundleAndWasmModified": false,
+    "licenceTextCopySource": "Existing vendor/mediapipe/LICENSE (unchanged source file)"
+  },
+  "modelCard": {
+    "url": "https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch/resolve/main/Model%20Card%20MagicTouch.pdf",
+    "authorsAsPrinted": ["Valentin Bazarevsky, Google", "Ben Hahn, Google"],
+    "dateAsPrinted": "Mar 13, 2023",
+    "licenceAsPrinted": "Apache License, Version 2.0",
+    "appliesToDescription": "Earlier 6 MB, 512x512x4 v1 MagicTouch model, not v2 two-stage architecture"
+  },
+  "loaderTransformation": {
+    "originalPathInTarball": "package/wasm/vision_wasm_internal.js",
+    "originalBytes": 204284,
+    "originalSha256": "4a97e2520ba506c680ecd6ba6acfb146888afa0e2746d57f205352bc6ebb82eb",
+    "modifiedPath": "models/mask/mediapipe-0.10.21/vision_wasm_module.mjs",
+    "reason": "Ordinary ES module-worker compatibility; stock importScripts unsupported in module workers, ES module strict mode reveals logging fallback scoping bug",
+    "prefix": "// SPDX-License-Identifier: Apache-2.0\n// MediaPipe 0.10.21 upstream loader (Build 704377259); see ../NOTICE-assets.json.\n// Modified 2026-12-17: ES module default export; strict-mode debug logging fix only.\n// Original build comment and remaining implementation preserved.\n",
+    "suffix": "\nexport default ModuleFactory;\n",
+    "originalLogging": "function custom_emscripten_dbgn(str,len){if(typeof dbg!==\"undefined\"){dbg(UTF8ToString(str,len))}else{if(typeof custom_dbg===\"undefined\"){function custom_dbg(text){console.warn.apply(console,arguments)}}custom_dbg(UTF8ToString(str,len))}}",
+    "newLogging": "function custom_emscripten_dbgn(str,len){console.warn(UTF8ToString(str,len))}",
+    "otherChanges": false,
+    "verification": "node tests/mask-assets.mjs inverses these edits and verifies originalSha256",
+    "noEvalOrImportScriptsMonkeyPatch": true
+  },
+  "v2InvestigationNotShipped": {
+    "guide": "https://ai.google.dev/edge/mediapipe/solutions/vision/interactive_segmenter/web_js",
+    "officialPinnedUrl": "https://storage.googleapis.com/mediapipe-models/interactive_segmenter_v2/magic_touch/int8/1/interactive_segmentation.task",
+    "bytes": 30525312,
+    "sha256": "38431bc66b883404e8397f74c3579404315b9b52b04a46c6346fe906a7309b03",
+    "testedRuntime": "Existing @mediapipe/tasks-vision@1.4.0 module worker CPU",
+    "observedMsPerImageApprox": 8000,
+    "reasonNotShipped": "Above requested 30 MB investigation threshold; CPU latency incompatible with fresh live-camera masks. Existing 1.4.0 rejects v1; isolated0.10.21+v1 works ~168 ms warmed."
+  },
+  "files": [
+    {
+      "path": "models/mask/magic_touch.tflite",
+      "bytes": 6227884,
+      "sha256": "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25"
+    },
+    {
+      "path": "models/mask/LICENSE",
+      "bytes": 12331,
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    {
+      "path": "models/mask/MagicTouch-model-card.pdf",
+      "bytes": 301841,
+      "sha256": "b4accf5f7be991903646e6dd9765faa6974cdf69c5a9e84841684dffa27df0f1"
+    },
+    {
+      "path": "models/mask/mediapipe-0.10.21/vision_bundle.mjs",
+      "bytes": 137735,
+      "sha256": "40f4123dfcd75cfa58add046919cc6f52fde66f009ff582997c09ba54c6ba27c"
+    },
+    {
+      "path": "models/mask/mediapipe-0.10.21/vision_wasm_internal.wasm",
+      "bytes": 9574032,
+      "sha256": "f00ec4731faa23b3e714d00e88d4d10e2df5c0a427d3a2b4ae6e3526fdd14ef7"
+    },
+    {
+      "path": "models/mask/mediapipe-0.10.21/vision_wasm_module.mjs",
+      "bytes": 204428,
+      "sha256": "46efcc9ed8174e9f27ce73fae24787d50e5fe3f7d06b146f64942e67cefb0992"
+    }
+  ]
+}

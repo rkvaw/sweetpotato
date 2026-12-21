@@ -1,0 +1,70 @@
+{
+  "package": {
+    "name": "@mediapipe/tasks-vision",
+    "version": "1.4.0",
+    "license": "Apache-2.0",
+    "tarball": "https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks-vision-1.4.0.tgz",
+    "integrity": "sha512-XWynWyK9Zv9b7EjFt9gIRLe9GYUubpi0r7y8Tsr/4uoharaPxG1SpntU8l0XT47QenylzuvXnjQBzgnuAamc/g==",
+    "tarballIntegrityVerified": true
+  },
+  "downloadedUtcDate": "2026-12-17",
+  "runtimeFiles": [
+    "vendor/mediapipe/vision_bundle.mjs",
+    "vendor/mediapipe/wasm/vision_wasm_module_internal.js",
+    "vendor/mediapipe/wasm/vision_wasm_module_internal.wasm",
+    "models/efficientdet_lite0_uint8.tflite"
+  ],
+  "assets": [
+    {
+      "path": "vendor/mediapipe/LICENSE",
+      "bytes": 12331,
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    {
+      "path": "vendor/mediapipe/NOTICE",
+      "bytes": 1385900,
+      "sha256": "cf26ceb88981e82bc120ab362d25dffae7b68662b506ca8629c4635c607bade3"
+    },
+    {
+      "path": "vendor/mediapipe/package.json",
+      "bytes": 1026,
+      "sha256": "b80dfe09128b99b4e53c0af57f00f1cc5d18e8b0477e6c2e420cf697fed5ff02"
+    },
+    {
+      "path": "vendor/mediapipe/vision_bundle.mjs",
+      "bytes": 156393,
+      "sha256": "17897aaa970254b67480e15e574a07eefff881b837e64e686e0b09ccd1db80e6"
+    },
+    {
+      "path": "vendor/mediapipe/wasm/vision_wasm_module_internal.js",
+      "bytes": 336913,
+      "sha256": "046d9379701c7dfe637daa64abfa9a7202b5600ce1ea59a8fed86a57bb7a35e7"
+    },
+    {
+      "path": "vendor/mediapipe/wasm/vision_wasm_module_internal.wasm",
+      "bytes": 14754828,
+      "sha256": "14066d89e6339d0a5957754adb33f95e2e8b68a1276183d77dc7125e360cf48f"
+    },
+    {
+      "path": "models/LICENSE",
+      "bytes": 12331,
+      "sha256": "8707eef0533987efc5b155d64761eeb6e20793f50b9bd1a68dad1cf4719d0ed8"
+    },
+    {
+      "path": "models/NOTICE-model.json",
+      "bytes": 778,
+      "sha256": "bf8c3e8ae7b854d41817fd149b167ed56f99a8e1d9f3e29535f857544e9b93b0"
+    },
+    {
+      "path": "models/efficientdet_lite0_uint8.tflite",
+      "bytes": 4563519,
+      "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b"
+    }
+  ],
+  "runtimeAssetBytes": 19811653,
+  "preservedAssetAndNoticeBytes": 21224019,
+  "excludeFromDistribution": [
+    "tests/fixtures/**",
+    "tests/detector-result.json"
+  ]
+}

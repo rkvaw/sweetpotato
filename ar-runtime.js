@@ -1,6 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=22';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
+import {createObjectMode} from './ar-object/object-mode.js?v=23';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -81,7 +82,7 @@ function buildDemo(){
  const unique=[];for(const a of demoAnchors){if(unique.every(b=>Math.hypot(a.x-b.x,(a.y-b.y)*.78)>.039))unique.push(a);}
  demoAnchors.splice(0,demoAnchors.length,...unique.slice(0,18));
 }
-buildDemo();
+let demoBuilt=false;
 function cover(w,h,sw,sh,ax=.57,ay=.50){const k=Math.max(w/sw,h/sh);return {x:(w-sw*k)*ax,y:(h-sh*k)*ay,sw:sw*k,sh:sh*k};}
 function bird(t){
  const f=(t%16)/16;
@@ -114,6 +115,13 @@ let sceneRaf=0,fallbackWorker=false;
 const startClock=performance.now();
 const halos=palette.map(color=>{const c=Make(24,24),g=c.getContext('2d');warm(g,12,12,12,color+'e8',color+'00');return c;});
 const normalDraw=()=>mode!=='live';
+const sampleUrl=new URL('./ar-object/assets/sample.png',import.meta.url).href;
+let stillImage=null,stillIsLocal=false,stillUrl=null;
+const objectStill=()=>mode==='demo'&&effectMode==='object'?stillImage:null;
+function clearStill(){
+ if(stillUrl)URL.revokeObjectURL(stillUrl);
+ stillUrl=null;stillImage=null;stillIsLocal=false;
+}
 function report(text='',duration=4100){
  clearTimeout(timer);$('message').textContent=text;
  if(text)timer=setTimeout(()=>{$('message').textContent='';},duration);
@@ -124,8 +132,11 @@ function screen(){
  $('launch').hidden=mode!=='entry';$('controls').hidden=mode==='entry';
  $('camera').hidden=mode!=='live';$('framing').hidden=mode!=='live';camera.hidden=mode!=='live';scene.hidden=mode==='live';
  $('fx').setAttribute('aria-pressed',String(effects));
- $('deck-detail').textContent=mode==='live'?'Camera stays on this device':mode==='demo'?'Illustrated sample scene':'Local camera processing';
- setStatus(mode==='live'?'Live camera':mode==='demo'?'Sample scene':'Field study',mode==='live');
+ $('controls-live').hidden=mode!=='demo';$('exit').hidden=mode!=='live';
+ $('object-panel').hidden=effectMode!=='object'||mode==='entry';
+ const sourceName=objectStill()?(stillIsLocal?'Local image':'Object sample'):mode==='demo'?'Illustrated sample':'Field study';
+ $('deck-detail').textContent=mode==='live'?'Camera stays on this device':sourceName;
+ setStatus(mode==='live'?'Live camera':sourceName,mode==='live');
  resize();
 }
 function resize(){
@@ -135,7 +146,6 @@ function resize(){
  for(const s of [scene,surface]){s.width=Math.round(W*D);s.height=Math.round(H*D);}
  G.setTransform(D,0,0,D,0,0);E.setTransform(D,0,0,D,0,0);
  sizeRect=null;lastScene=0;lastRender=0;
- if(reduced.matches&&mode!=='live')render(performance.now(),true);
 }
 new ResizeObserver(resize).observe(frame);
 // Trace in camera coordinates so the path stays on the visible curve in both fit modes.
@@ -180,6 +190,8 @@ function setFraming(value){
 }
 
 function sourceRect(){
+ const still=objectStill();
+ if(still)return contain(W,H,still.naturalWidth,still.naturalHeight);
  if(mode!=='live')return cover(W,H,MW,MH);
  if(!sizeRect)sizeRect=(fit==='fill'?cover:contain)(W,H,camera.videoWidth||4,camera.videoHeight||3,.5,.5);
  return sizeRect;
@@ -240,18 +252,45 @@ function scheduleVideo(){
  };
  frameHandle=camera.requestVideoFrameCallback?camera.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
 }
+function stopEdge(){
+ if(frameHandle){camera.cancelVideoFrameCallback?camera.cancelVideoFrameCallback(frameHandle):cancelAnimationFrame(frameHandle);frameHandle=0;}
+ if(worker)worker.terminate();worker=null;fallbackWorker=false;resetScene();
+}
 function cancelCapture(){
  localRecording.cancelActive();
- if(frameHandle){camera.cancelVideoFrameCallback?camera.cancelVideoFrameCallback(frameHandle):cancelAnimationFrame(frameHandle);frameHandle=0;}
+ objectMode.stop();stopEdge();
  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
- camera.pause();camera.srcObject=null;resetScene();
+ camera.pause();camera.srcObject=null;
 }
 function stopCamera(){
  cancelToken++;cancelCapture();starting=false;
  $('start').disabled=false;$('camera').disabled=false;$('start').textContent='Enable camera';
 }
+function closeControls(){ $('popover').hidden=true;$('settings').setAttribute('aria-expanded','false'); }
 function demoMode(){
- stopCamera();report();$('entry-error').textContent='';mode='demo';mirrored=false;screen();
+ if(effectMode==='object'){showObjectStill();return;}
+ stopCamera();clearStill();closeControls();report();$('entry-error').textContent='';mode='demo';mirrored=false;screen();
+}
+async function showObjectStill(file){
+ if(file&&(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>25*1024*1024)){
+  const message='Choose a PNG, JPEG or WebP under 25 MB.';
+  if(mode==='entry')$('entry-error').textContent=message;else report(message);
+  return;
+ }
+ stopCamera();clearStill();closeControls();report();
+ const token=cancelToken,image=new Image();
+ mode='demo';mirrored=false;$('entry-error').textContent='';
+ setEffectMode('object',false);setStatus(file?'Opening local image…':'Loading object sample…');
+ try{
+  stillUrl=file?URL.createObjectURL(file):null;image.src=stillUrl||sampleUrl;await image.decode();
+  if(token!==cancelToken||!dialog.open)return;
+  if(!image.naturalWidth||image.naturalWidth*image.naturalHeight>24e6)throw Error('Image size');
+  stillImage=image;stillIsLocal=Boolean(file);screen();syncPipelines();render(performance.now(),true);
+ }catch{
+  if(token!==cancelToken)return;
+  clearStill();mode='entry';screen();
+  $('entry-error').textContent=file?'Image could not open. Try a smaller PNG, JPEG or WebP.':'Object sample could not load. Try a local image or the camera.';
+ }
 }
 function leave(){closePanel();}
 function cameraPolicyBlocked(){
@@ -277,6 +316,7 @@ function waitForCameraFrame(){
  });
 }
 async function requestCamera(next,switching=false){
+ if(mode==='demo'){clearStill();mode='entry';closeControls();screen();}
  const media=navigator.mediaDevices;
  if(cameraPolicyBlocked()||!window.isSecureContext||!media?.getUserMedia){
   $('entry-error').textContent=window.top!==window.self?'This preview cannot use your camera. Open the AR Particulate page directly rather than inside an embedded preview.':'This window cannot use a camera. Open this page directly over HTTPS in Chrome or Edge, or use localhost for a local preview.';
@@ -302,7 +342,7 @@ async function requestCamera(next,switching=false){
   try{playing=camera.play();}catch(e){playing=Promise.reject(e);}
   await Promise.all([playing,frameReady]);if(token!==cancelToken)return false;
   track.addEventListener('ended',()=>{if(token===cancelToken){leave();$('entry-error').textContent='The camera disconnected.';}});
-  $('entry-error').textContent='';mode='live';resetScene();screen();if(effects&&!makeWorker())report('Camera is active, but this browser cannot run the effects worker.');scheduleVideo();return true;
+  $('entry-error').textContent='';mode='live';resetScene();screen();syncPipelines();return true;
  }catch(e){
   if(token!==cancelToken)return false;
   cancelCapture();
@@ -394,16 +434,32 @@ function liveEffects(now,t,str){
   E.globalAlpha=opacity;E.fillStyle=palette[p.color];E.fillRect(x-p.size*.5,y-p.size*.39,p.size,p.size*.78);
  }
 }
-// Modes use measured 2D features only. No subject, baby, or finger recognition.
-let effectMode='baby',focus=null,lensZoom=2,lensFilter='normal',lastAnalysis=0;
+// Object Glitch runs the bundled models. The other modes use measured 2D features only.
+let effectMode='object',focus=null,lensZoom=2,lensFilter='normal',lastAnalysis=0;
 const traceRenderer=createTraceRenderer();
-const modeCopy={baby:'Fine edge frames, red feature crosshairs and measured coordinates. Image tracking, not object recognition.',focus:'Tap a visible edge to select a feature. Its magnified lens follows that point; adjust zoom and filter.'};
-function setEffectMode(next){
- if(!['baby','focus'].includes(next))return;
+const objectMode=createObjectMode({panel:$('object-panel'),frame,reduced,invalidate:()=>render(performance.now(),true)});
+const modeCopy={object:'Point the camera at a cup, bottle or book. Tap a detected object to refine its mask.',baby:'Fine edge frames, red feature crosshairs and measured coordinates. Image tracking, not object recognition.',focus:'Tap a visible edge to select a feature. Its magnified lens follows that point; adjust zoom and filter.'};
+function syncPipelines(){
+ const active=effects&&strength>0&&dialog.open&&!document.hidden;
+ if(effectMode==='object'){
+  const still=objectStill();
+  if(active&&mode==='live'&&stream&&camera.readyState>=2)objectMode.start(camera);
+  else if(active&&still)objectMode.start(still,true);
+  else objectMode.stop({effectsPaused:!effects||strength===0});
+ }else if(active&&mode==='live'&&stream){
+  if(!makeWorker())report('Camera is active, but this browser cannot run the effects worker.');
+  else scheduleVideo();
+ }
+}
+function setEffectMode(next,loadSample=true){
+ if(!Object.hasOwn(modeCopy,next))return;
+ const changed=effectMode!==next;
+ if(changed){objectMode.stop();stopEdge();focus=null;lastAnalysis=0;traceRenderer.reset();}
  effectMode=next;frame.dataset.effect=next;
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.arMode===next)));
  $('focus-panel').hidden=next!=='focus';$('trace-panel').hidden=next!=='baby';$('mode-help').textContent=modeCopy[next];
- render(performance.now(),true);
+ if(mode==='demo'&&next==='object'&&!stillImage&&loadSample){showObjectStill();return;}
+ screen();syncPipelines();if(mode!=='entry')render(performance.now(),true);
 }
 function measuredFeatures(now){
  if(mode==='demo')return demoAnchors.map((p,i)=>({...p,id:i+1,x:p.x,y:p.y,u:p.x,v:p.y,stability:1,last:now,born:now-1000,release:-1}));
@@ -419,8 +475,14 @@ function drawBaby(now,t,str){
  frame.dataset.regionCount=String(layout.patches.length);frame.dataset.labelCount=String(layout.labels.length);
 }
 function selectFeature(event){
- if(effectMode!=='focus'||!['live','demo'].includes(mode)||event.target.closest('button,input,select,.focus-panel,.trace-panel'))return;
+ if(!['live','demo'].includes(mode)||event.target.closest('button,input,select,summary,label,aside,.controls,.focus-panel,.trace-panel,.launch,.ar-camera-header'))return;
  const r=frame.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;
+ if(effectMode==='object'){
+  const v=sourceRect(),u=(x-v.x)/v.sw;
+  objectMode.pick(mirrored&&mode==='live'?1-u:u,(y-v.y)/v.sh);
+  return;
+ }
+ if(effectMode!=='focus')return;
  let nearest=null,d=110;
  for(const p of measuredFeatures(performance.now())){const q=project(p.x,p.y),dist=Math.hypot(q[0]-x,q[1]-y);if(dist<d){d=dist;nearest=p;}}
  if(!nearest){$('focus-status').textContent='No tracked edge nearby. Tap a clearer edge.';return;}
@@ -450,7 +512,8 @@ function drawFocus(now,t,str){
  }
 }
 function drawMode(now,t,str){
- if(effectMode==='baby')drawBaby(now,t,str);else drawFocus(now,t,str);
+ if(effectMode==='object')objectMode.draw(E,now,{rect:sourceRect(),width:W,height:H,mirrored:mirrored&&mode==='live',amount:str});
+ else if(effectMode==='baby')drawBaby(now,t,str);else drawFocus(now,t,str);
 }
 function bindModes(){
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.addEventListener('click',()=>setEffectMode(b.dataset.arMode)));
@@ -464,13 +527,20 @@ function bindModes(){
 function render(now,force=false){
  if(!W||!H)return;
  const titleTime=(now-startClock)/1000+5.7,t=reduced.matches?5.7:titleTime;
- const sceneMs=mode==='entry'?58:38;
- if(normalDraw()&&(force||lastScene===0||(!reduced.matches&&now-lastScene>sceneMs))){sampleScene(G,W,H,t,reduced.matches);lastScene=now;}
- if(!force&&now-lastRender<(reduced.matches?135:(mode==='entry'?44:28)))return;
+ const sceneMs=mode==='entry'?58:38,still=objectStill();
+ if(still){
+  if(force||lastScene===0){
+   const v=sourceRect();G.fillStyle='#08141c';G.fillRect(0,0,W,H);G.drawImage(still,v.x,v.y,v.sw,v.sh);lastScene=now;
+  }
+ }else if(normalDraw()&&(force||lastScene===0||(!reduced.matches&&now-lastScene>sceneMs))){
+  if(!demoBuilt){buildDemo();demoBuilt=true;}
+  sampleScene(G,W,H,t,reduced.matches);lastScene=now;
+ }
+ if(!force&&now-lastRender<(reduced.matches?135:effectMode==='object'&&mode!=='entry'?33:mode==='entry'?44:28))return;
  lastRender=now;E.clearRect(0,0,W,H);
  if(!effects||strength<=0)return;
  E.save();
- if(mode==='live'){
+ if(mode==='live'||still){
   const v=sourceRect();E.beginPath();E.rect(v.x,v.y,v.sw,v.sh);E.clip();drawMode(now,t,strength);
  }
  else if(mode==='demo')drawMode(now,t,strength);else demoEffects(t,strength);
@@ -479,7 +549,7 @@ function render(now,force=false){
 function tick(now){
  if(lastTick){const ratio=clamp(16.7/(now-lastTick),.1,1);fps+=.075*(ratio-fps);}
  lastTick=now;
- if(!document.hidden)render(now);
+ if(!document.hidden){if(effectMode==='object')objectMode.tick(now);render(now);}
  sceneRaf=requestAnimationFrame(tick);
 }
 function paintExport(output){
@@ -488,7 +558,7 @@ function paintExport(output){
  C.save();C.translate(ox,oy);C.scale(scale,scale);
  if(mode==='live'){
   if(camera.readyState<2){C.restore();throw Error('Camera not ready');}
-  const r=sourceRect();C.save();if('filter' in C)C.filter=cameraGrade;if(mirrored){C.translate(W,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
+  const r=sourceRect();C.save();if('filter' in C&&effectMode!=='object')C.filter=cameraGrade;if(mirrored){C.translate(W,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
  }else C.drawImage(scene,0,0,W,H);
  C.drawImage(surface,0,0,W,H);C.restore();
 }
@@ -503,39 +573,41 @@ function photo(){
  if(!reduced.matches){const f=$('flash');f.classList.remove('flash');requestAnimationFrame(()=>f.classList.add('flash'));}
 }
 $('start').addEventListener('click',()=>{if(starting){stopCamera();camera.hidden=true;$('entry-error').textContent='Camera request cancelled.';}else requestCamera('environment');});
-$('demo').addEventListener('click',demoMode);
+for(const id of ['demo','controls-demo'])$(id).addEventListener('click',demoMode);
+for(const id of ['pick-image','controls-image'])$(id).addEventListener('click',()=>$('image-input').click());
+$('image-input').addEventListener('change',()=>{const file=$('image-input').files?.[0];$('image-input').value='';if(file)showObjectStill(file);});
+$('controls-live').addEventListener('click',()=>{if(!starting)requestCamera('environment');});
 $('camera').addEventListener('click',()=>{if(!starting&&mode==='live')requestCamera(facing==='user'?'environment':'user',true);});
-$('fx').addEventListener('click',()=>{effects=!effects;$('fx').setAttribute('aria-pressed',String(effects));resetScene();render(performance.now(),true);});
+$('fx').addEventListener('click',()=>{effects=!effects;$('fx').setAttribute('aria-pressed',String(effects));if(!effects)stopEdge();syncPipelines();render(performance.now(),true);});
 $('settings').addEventListener('click',()=>{const p=$('popover');p.hidden=!p.hidden;$('settings').setAttribute('aria-expanded',String(!p.hidden));});
-$('amount').addEventListener('input',e=>{strength=Number(e.target.value)/100;$('level').textContent=e.target.value+'%';render(performance.now(),true);});
+$('amount').addEventListener('input',e=>{const wasOn=strength>0;strength=Number(e.target.value)/100;$('level').textContent=e.target.value+'%';if(wasOn!==(strength>0)){if(!strength)stopEdge();syncPipelines();}render(performance.now(),true);});
 $('fit-full').addEventListener('click',()=>setFraming('full'));
 $('fit-fill').addEventListener('click',()=>setFraming('fill'));
 camera.addEventListener('resize',()=>{sizeRect=null;});
 $('photo').addEventListener('click',photo);$('exit').addEventListener('click',leave);
-frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('popover').hidden){$('popover').hidden=true;$('settings').setAttribute('aria-expanded','false');$('settings').focus();}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(stream||starting)){leave();$('entry-error').textContent='Camera paused when you left the page.';}lastTick=0;});
-window.addEventListener('pagehide',()=>{stopCamera();if(worker)worker.terminate();worker=null;if(sceneRaf)cancelAnimationFrame(sceneRaf);});
+frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('popover').hidden){e.preventDefault();closeControls();$('settings').focus();}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&dialog.open&&(stream||starting||mode==='demo'))leave();lastTick=0;});
+window.addEventListener('pagehide',()=>{if(dialog.open)closePanel();});
 window.addEventListener('pageshow',e=>{if(e.persisted&&dialog.open)closePanel();});
 const localRecording=createLocalRecorder({record:$('record'),discard:$('discard-video'),download:$('download-video'),status:$('record-status'),
- canRecord:()=>dialog.open&&['live','demo'].includes(mode)&&(mode!=='live'||camera.readyState>=2),paint:paintExport,width:()=>W,height:()=>H});
+ canRecord:()=>dialog.open&&(mode==='live'?camera.readyState>=2:mode==='demo'&&(effectMode!=='object'||Boolean(objectStill()))),paint:paintExport,width:()=>W,height:()=>H});
 bindModes();screen();
 
 function closePanel(){
- stopCamera();mode='entry';focus=null;lastAnalysis=0;traceRenderer.reset();
- if(worker){worker.terminate();worker=null;}fallbackWorker=false;
+ stopCamera();clearStill();mode='entry';focus=null;lastAnalysis=0;traceRenderer.reset();
  if(sceneRaf){cancelAnimationFrame(sceneRaf);sceneRaf=0;}
- $('popover').hidden=true;$('settings').setAttribute('aria-expanded','false');report();
- if(dialog.open)dialog.close();document.body.classList.remove('ar-open');
+ closeControls();$('object-details').open=false;report();
+ if(dialog.open)dialog.close();document.body.classList.remove('ar-open');screen();
  document.dispatchEvent(new CustomEvent('ar-camera-state',{detail:{open:false}}));
  document.getElementById('ar-enable').focus();
 }
 function open(){
  if(dialog.open)return;
  dialog.showModal();document.body.classList.add('ar-open');mode='entry';
- setEffectMode('baby');$('entry-error').textContent='Allow camera access in your browser to begin.';
- screen();sceneRaf=requestAnimationFrame(tick);
+ setEffectMode('object',false);
+ requestCamera('environment'); // One click requests native browser permission on this page.
+ sceneRaf=requestAnimationFrame(tick);
  document.dispatchEvent(new CustomEvent('ar-camera-state',{detail:{open:true}}));
- requestCamera('environment');
 }
 $('close').addEventListener('click',closePanel);
 dialog.addEventListener('cancel',e=>{e.preventDefault();closePanel();});

@@ -1,16 +1,16 @@
-// Lazy inline camera loader: no page/tab navigation and no permission request before a click.
-const dialog=document.getElementById('ar-camera');
-const launch=document.getElementById('ar-enable');
-let apiPromise=null;
-async function openCamera(){
-  launch.disabled=true;
+// Static lightweight UI, but no model download or permission request on page load.
+import {createCameraExperience} from './ar-runtime.js?v=23';
+const dialog = document.getElementById('ar-camera');
+const launch = document.getElementById('ar-enable');
+const status = document.getElementById('ar-launch-status');
+let api;
+launch.addEventListener('click', () => {
   try {
-    if(!apiPromise) apiPromise=import('./ar-runtime.js?v=22').then(module=>module.createCameraExperience(dialog));
-    const api=await apiPromise;
-    api.open();
-  } catch(error) {
-    apiPromise=null;
-    document.getElementById('ar-launch-status').textContent='The camera panel could not load. Refresh and try again.';
-  } finally {launch.disabled=false;}
-}
-launch.addEventListener('click',openCamera);
+    status.textContent = '';
+    api ??= createCameraExperience(dialog);
+    api.open(); // Native dialog and getUserMedia, directly in this click.
+  } catch {
+    status.textContent = 'The camera panel could not open. Refresh and try again.';
+  }
+});
+launch.disabled = false;

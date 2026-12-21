@@ -1,0 +1,16 @@
+{
+  "source": "https://storage.googleapis.com/mediapipe-tasks/object_detector/efficientdet_lite0_uint8.tflite",
+  "downloadedUtcDate": "2026-12-17",
+  "metadata": {
+    "name": "EfficientDet Lite0 V1",
+    "description": "Identify which of a known set of objects might be present and provide information about their positions within the given image or a video stream.",
+    "version": "v1",
+    "author": "TensorFlow",
+    "license": "Apache License. Version 2.0 http://www.apache.org/licenses/LICENSE-2.0.",
+    "minParserVersion": "1.2.0"
+  },
+  "bytes": 4563519,
+  "sha256": "2e04c53bfeac0ac2a30c057c7e2a777594ce39baaac35a92f74fb1e8c4fc4e0b",
+  "licenseFile": "LICENSE",
+  "labels": "labelmap.txt is embedded in this TFLite file; no fabricated/external label map is used."
+}

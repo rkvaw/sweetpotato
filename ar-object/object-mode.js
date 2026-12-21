@@ -1,0 +1,238 @@
+// Local Object Glitch controller. Workers only receive downscaled ImageBitmaps;
+// camera permission, source swapping and exports are owned by the portfolio dialog.
+import {ObjectTracker, inside, iou} from './overlay.js?v=5';
+import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=5';
+
+const DETECT_MS = 360, MASK_MS = 460, MODEL_TIMEOUT_MS = 30000;
+const objectArea = p => p.box.w * p.box.h;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export function createObjectMode({panel, frame, reduced, invalidate}) {
+  const $ = id => panel.querySelector(`#ar-object-${id}`);
+  const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords');
+  const tracker = new ObjectTracker(), selection = new MainTarget(), glitch = createObjectGlitch();
+  let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
+  let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
+  let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
+  let maskAttempted = false, maskRejected = false, lastUI = -Infinity, optionsKey = '';
+  let paintFailed = false, lastJob = '';
+
+  const dimensions = () => still ? [input?.naturalWidth, input?.naturalHeight] : [input?.videoWidth, input?.videoHeight];
+  const wantsGlitch = () => enabled.checked && Number(strength.value) > 0 && !reduced.matches;
+  const objectsAt = now => tracker.visible(still ? lastDetection : now);
+  const targetAt = now => selection.choose(objectsAt(now), still ? lastDetection : now);
+  const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+
+  function currentMask(target, now) {
+    return validObjectMask(objectMask, target, now, still);
+  }
+  function refresh(now = performance.now(), force = false) {
+    if (!force && now - lastUI < 150) return;
+    lastUI = now;
+    const objects = objectsAt(now), target = targetAt(now), mask = currentMask(target, now);
+    const options = objects.map(p => [String(p.id), `${p.label} · #${p.id}`]);
+    if (selection.manual && !objects.some(p => p.id === selection.id)) options.push([String(selection.id), 'Selected object lost']);
+    const key = JSON.stringify(options);
+    if (key !== optionsKey) {
+      select.replaceChildren(new Option('Auto · prefer objects', 'auto'), ...options.map(([id, text]) => new Option(text, id)));
+      optionsKey = key;
+    }
+    const chosen = selection.manual ? String(selection.id) : 'auto';
+    if (select.value !== chosen) select.value = chosen;
+    select.disabled = !input || !options.length;
+    frame.dataset.objectDetector = detector?.state || 'idle';
+    frame.dataset.objectCount = String(objects.length);
+    frame.dataset.objectTarget = target ? String(target.id) : '';
+    frame.dataset.objectMask = String(Boolean(mask));
+    const [w, h] = dimensions();
+    const box = target?.box;
+    setText($('readout'), target ? `${target.label} · ${Math.round(target.score * 100)}% · #${target.id}${coords.checked ? ` · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : ''}` : '');
+    let text;
+    if (paused) text = 'Effects paused.';
+    else if (!input) text = 'Enable the camera or choose a sample or image.';
+    else if (detector?.state === 'failed') text = 'Object model unavailable. Baby Tracing and Focus Lens still work.';
+    else if (detector?.state !== 'ready' || !detectionDone) text = 'Loading local object detection…';
+    else if (!target) text = selection.manual ? 'Selected object lost. Choose Auto target to continue.' : 'No supported target. Try a cup, bottle or book.';
+    else if (objectArea(target) >= .7) text = 'Target fills the view. Move back to use the effect.';
+    else if (reduced.matches) text = 'Object detected · glitch off for reduced motion.';
+    else if (!wantsGlitch()) text = 'Object detected · glitch off.';
+    else if (paintFailed || segmenter?.state === 'failed') text = 'Object mask unavailable. No rectangle fallback.';
+    else if (mask) text = 'Object mask active.';
+    else if (maskRejected) text = 'No reliable mask. Tap inside the object to refine it.';
+    else text = 'Estimating object mask…';
+    setText($('status'), text);
+  }
+
+  function invalidateMask() {
+    selectionVersion++;
+    objectMask = null; maskAttempted = false; maskRejected = false;
+    lastMask = -Infinity; paintFailed = false; glitch.reset();
+  }
+  function release(worker) {
+    if (!worker) return;
+    clearTimeout(worker.timer);
+    worker.instance?.terminate();
+  }
+  function stop({effectsPaused = false} = {}) {
+    generation++;
+    input = null; still = false; paused = effectsPaused;
+    release(detector); release(segmenter); clearTimeout(busy?.timer);
+    detector = segmenter = null; busy = null;
+    frame.dataset.objectGlitch = 'false';
+    tracker.clear(); selection.clear(); relativePoint = null;
+    invalidateMask(); detectionDone = false; lastJob = '';
+    lastDetection = lastFrame = -Infinity;
+    refresh(performance.now(), true);
+  }
+  function fail(worker) {
+    if (worker !== detector && worker !== segmenter) return;
+    release(worker); worker.state = 'failed';
+    if (busy?.worker === worker) { clearTimeout(busy.timer); busy = null; }
+    if (worker === segmenter) invalidateMask();
+    refresh(performance.now(), true); invalidate();
+  }
+  function reply(worker, data) {
+    if (worker !== detector && worker !== segmenter) return;
+    if (data.type === 'ready') {
+      clearTimeout(worker.timer); worker.state = 'ready';
+    } else if (worker.state === 'loading' || data.type === 'error' && data.code !== 'NO_VALID_MASK') {
+      fail(worker); return;
+    } else {
+      const job = busy;
+      if (!job || job.worker !== worker || data.generation !== generation) return;
+      clearTimeout(job.timer); busy = null;
+      const now = performance.now();
+      if (data.type === 'detections' && job.kind === 'detect') {
+        if (still || now - job.time < 650) {
+          const previous = selection.id;
+          if (!still) tracker.items = tracker.visible(job.time);
+          tracker.update(data.detections, job.time);
+          detectionDone = true;
+          if (targetAt(now)?.id !== previous) { relativePoint = selection.manual ? relativePoint : null; invalidateMask(); }
+        }
+      } else if (job.kind === 'mask' && job.version === selectionVersion) {
+        const target = targetAt(now), pixels = data.pixels instanceof ArrayBuffer ? new Uint8Array(data.pixels) : null;
+        const same = target?.id === job.id && iou(job.box, target.box) > .78 && (still || now - job.time < 850);
+        if (data.type === 'mask' && data.targetId === job.id && same && pixels?.length === data.width * data.height && data.coverage > .001 && data.coverage < .9) {
+          objectMask = {targetId: job.id, width: data.width, height: data.height, pixels, box: job.box, time: job.time};
+          maskRejected = false;
+        } else if (data.type === 'error' || same) {
+          objectMask = null; maskRejected = true;
+        }
+      }
+    }
+    refresh(performance.now(), true); invalidate();
+  }
+  function workerFor(kind) {
+    const worker = {state: 'loading', instance: null, timer: 0};
+    if (kind === 'detect') detector = worker; else segmenter = worker;
+    try {
+      const url = kind === 'detect' ? new URL('./detector-worker.js?v=5', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
+      worker.instance = new Worker(url, {type: 'module'});
+      worker.instance.onmessage = ({data}) => reply(worker, data);
+      worker.instance.onerror = event => { event.preventDefault(); fail(worker); };
+      worker.instance.onmessageerror = () => fail(worker);
+      worker.timer = setTimeout(() => fail(worker), MODEL_TIMEOUT_MS);
+      worker.instance.postMessage({type: 'init'});
+    } catch { fail(worker); }
+    return worker;
+  }
+  function start(image, isStill = false) {
+    if (input === image && still === isStill) return;
+    stop();
+    input = image; still = isStill;
+    workerFor('detect'); refresh(performance.now(), true);
+  }
+  async function capture(job, image, w, h) {
+    let bitmap;
+    try {
+      const k = Math.min(1, (still ? 640 : 384) / Math.max(w, h));
+      bitmap = await createImageBitmap(image, {resizeWidth: Math.max(2, Math.round(w * k)), resizeHeight: Math.max(2, Math.round(h * k)), resizeQuality: 'medium'});
+      if (busy !== job || generation !== job.generation) return;
+      if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }
+      job.timer = setTimeout(() => fail(job.worker), 10000);
+      const request = job.kind === 'detect' ? {type: 'detect', timestamp: job.time} : {type: 'segment', targetId: job.id, box: job.box, point: job.point};
+      job.worker.instance.postMessage({...request, bitmap, generation: job.generation}, [bitmap]);
+      bitmap = null;
+    } catch {
+      if (busy === job) fail(job.worker);
+    } finally { bitmap?.close(); }
+  }
+  function tick(now) {
+    if (!input || document.hidden) return;
+    refresh(now);
+    if (busy || detector?.state !== 'ready' || !still && (input.readyState < 2 || input.currentTime === lastFrame)) return;
+    const [w, h] = dimensions(); if (!w || !h) return;
+    const target = targetAt(now);
+    const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
+    if (maskable && !segmenter) workerFor('mask');
+    const detectDue = still ? !detectionDone : now - lastDetection >= DETECT_MS;
+    const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= MASK_MS);
+    if (!detectDue && !maskDue) return;
+    const kind = maskDue && (!detectDue || lastJob === 'detect') ? 'mask' : 'detect';
+    const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0};
+    if (kind === 'mask') {
+      const box = {...(target.observed || target.box)};
+      const point = relativePoint && {x: clamp(box.x + relativePoint.x * box.w, 0, .999999), y: clamp(box.y + relativePoint.y * box.h, 0, .999999)};
+      Object.assign(job, {id: target.id, box, point: point || undefined, version: selectionVersion});
+      maskAttempted = true; lastMask = now;
+    } else lastDetection = now;
+    if (!still) lastFrame = input.currentTime;
+    lastJob = kind; busy = job;
+    capture(job, input, w, h);
+  }
+  function draw(ctx, now, {rect, width, height, mirrored, amount}) {
+    const [w, h] = dimensions();
+    if (!w || !h) return;
+    const target = targetAt(now), mask = currentMask(target, now);
+    let crop = null;
+    try {
+      if (!paintFailed) crop = glitch.draw(ctx, {image: input, sourceWidth: w, sourceHeight: h, target,
+        mask: objectAreaSafe(target) < .7 ? mask : null, rect: {x: rect.x, y: rect.y, w: rect.sw, h: rect.sh},
+        mirrored, width, height, strength: amount * Number(strength.value) / 100, time: now, enabled: wantsGlitch(), reduced: reduced.matches});
+    } catch { paintFailed = true; }
+    frame.dataset.objectGlitch = String(Boolean(crop));
+    if (!target) return;
+    const box = target.box, text = `${target.label} · ${Math.round(target.score * 100)}%`;
+    const label = coords.checked ? `${text} · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : text;
+    const left = rect.x + (mirrored ? 1 - box.x - box.w : box.x) * rect.sw;
+    const top = rect.y + box.y * rect.sh;
+    ctx.save(); ctx.font = '11px ui-monospace, monospace';
+    const minX = Math.max(8, rect.x + 5), maxX = Math.min(width - 8, rect.x + rect.sw - 5);
+    const x = clamp(left + 4, minX, Math.max(minX, maxX - ctx.measureText(label).width));
+    const minY = Math.max(18, rect.y + 14), maxY = Math.min(height - 12, rect.y + rect.sh - 6);
+    const y = clamp(top - 7, minY, Math.max(minY, maxY));
+    ctx.globalAlpha = Math.min(1, amount * 1.3);
+    ctx.strokeStyle = '#081721'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+    ctx.fillStyle = '#e5f4ed'; ctx.strokeText(label, x, y); ctx.fillText(label, x, y); ctx.restore();
+  }
+  function objectAreaSafe(target) { return target ? objectArea(target) : 0; }
+  function updateSelection() { invalidateMask(); refresh(performance.now(), true); invalidate(); }
+  function pick(x, y) {
+    if (!input || x < 0 || y < 0 || x >= 1 || y >= 1) return;
+    const now = performance.now(), objects = objectsAt(now).map(p => ({...p, box: p.observed || p.box}));
+    if (!selection.select([x, y], objects, still ? lastDetection : now)) return;
+    const box = objects.find(p => p.id === selection.id)?.box;
+    if (box && inside([x, y], box)) relativePoint = {x: (x - box.x) / box.w, y: (y - box.y) / box.h};
+    updateSelection();
+  }
+  function auto() { selection.clear(); relativePoint = null; updateSelection(); }
+  select.addEventListener('change', () => {
+    if (select.value === 'auto') { auto(); return; }
+    const target = objectsAt(performance.now()).find(p => p.id === Number(select.value));
+    if (!target) return;
+    selection.manual = true; selection.id = target.id; relativePoint = null; updateSelection();
+  });
+  $('auto').addEventListener('click', auto);
+  enabled.addEventListener('change', updateSelection);
+  strength.addEventListener('input', () => {
+    setText($('level'), `${strength.value}%`);
+    // A zero-strength slider can cancel a mask while its bitmap is in flight.
+    // Reset that attempt so still-image masking can resume when strength rises.
+    if (!Number(strength.value) || !objectMask) updateSelection();
+    else { refresh(performance.now(), true); invalidate(); }
+  });
+  coords.addEventListener('change', () => { refresh(performance.now(), true); invalidate(); });
+  reduced.addEventListener('change', updateSelection);
+  return {start, stop, tick, draw, pick};
+}
