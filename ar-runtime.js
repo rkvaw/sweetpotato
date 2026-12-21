@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=26';
+import {createObjectMode} from './ar-object/object-mode.js?v=27';
 import {createFaceFollow} from './ar-object/face-follow.js?v=26';
 import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=26';
 export function createCameraExperience(dialog){
@@ -368,7 +368,13 @@ async function requestCamera(next,switching=false){
  try{
   const options=cameraOptions(next,switching,preview.mobile);
   let result;
-  try{result=await media.getUserMedia({video:options,audio:false});}
+  try{
+   const pending=media.getUserMedia({video:options,audio:false});
+   // Start the native prompt first. On phones the local models can warm while
+   // permission/camera startup is pending; no frames are read until live.
+   if(preview.mobile&&effectMode==='object'&&effects&&strength>0)objectMode.prime();
+   result=await pending;
+  }
   catch(e){
    if(token!==cancelToken||switching||!['NotFoundError','OverconstrainedError'].includes(e.name))throw e;
    result=await media.getUserMedia({video:true,audio:false});
@@ -477,7 +483,7 @@ function liveEffects(now,t,str){
 let effectMode='object',lastAnalysis=0;
 const traceRenderer=createTraceRenderer();
 const objectMode=createObjectMode({panel:$('object-panel'),frame,reduced,getProfile:preview.profile,
- invalidate:()=>render(performance.now(),!preview.mobile)});
+ invalidate:(firstMask=false)=>render(performance.now(),firstMask||!preview.mobile)});
 function syncPipelines(){
  const active=effects&&strength>0&&dialog.open&&!document.hidden;
  if(effectMode==='object'){

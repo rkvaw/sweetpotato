@@ -7,6 +7,7 @@ import {DESKTOP_PREVIEW} from './preview-budget.js?v=26';
 import {createFrameSampler} from './frame-sampler.js?v=26';
 
 const MODEL_TIMEOUT_MS = 30000;
+const FIRST_MASK_POINTS = [null,{x:.5,y:.63},{x:.62,y:.45}];
 const objectArea = p => p.box.w * p.box.h;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -17,8 +18,8 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
   let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
   let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
-  let maskAttempted = false, maskRejected = false, lastUI = -Infinity, optionsKey = '';
-  let paintFailed = false, lastJob = '', latency = {detect:0,mask:0};
+  let maskAttempted = false, maskRejected = false, maskAttempts = 0, firstMaskReady = false, detectBurst = 0;
+  let lastUI = -Infinity, optionsKey = '', paintFailed = false, lastJob = '', latency = {detect:0,mask:0};
 
   const dimensions = () => still ? [input?.naturalWidth, input?.naturalHeight] : [input?.videoWidth, input?.videoHeight];
   const wantsGlitch = () => enabled.checked && Number(strength.value) > 0 && !reduced.matches;
@@ -68,7 +69,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
 
   function invalidateMask() {
     selectionVersion++;
-    objectMask = null; maskAttempted = false; maskRejected = false;
+    objectMask = null; maskAttempted = false; maskRejected = false; maskAttempts = 0; firstMaskReady = false;
     lastMask = -Infinity; paintFailed = false; glitch.reset();
   }
   function release(worker) {
@@ -83,7 +84,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     detector = segmenter = null; busy = null;
     frame.dataset.objectGlitch = 'false';
     tracker.clear(); selection.clear(); relativePoint = null;
-    invalidateMask(); detectionDone = false; lastJob = ''; latency = {detect:0,mask:0};
+    invalidateMask(); detectionDone = false; detectBurst = 0; lastJob = ''; latency = {detect:0,mask:0};
     lastDetection = lastFrame = -Infinity;
     refresh(performance.now(), true);
   }
@@ -96,6 +97,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   }
   function reply(worker, data) {
     if (worker !== detector && worker !== segmenter) return;
+    let reveal = false;
     if (data.type === 'ready') {
       clearTimeout(worker.timer); worker.state = 'ready';
       if(worker===detector&&!getProfile().parallelWarmup&&wantsGlitch()&&!segmenter)workerFor('mask');
@@ -119,6 +121,8 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
         const same = target?.id === job.id && iou(job.box, target.box) > .78 && (still || now - job.time < 850);
         if (data.type === 'mask' && data.targetId === job.id && same && pixels?.length === data.width * data.height && data.coverage > .001 && data.coverage < .9) {
           objectMask = {targetId: job.id, width: data.width, height: data.height, pixels, box: job.box, time: job.time};
+          reveal = !firstMaskReady;
+          firstMaskReady = true;
           maskRejected = false;
         } else if (data.type === 'error' || same) {
           // Keep only a still-fresh mask for this same target through a missed refresh.
@@ -127,13 +131,13 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
         }
       }
     }
-    refresh(performance.now(), true); invalidate();
+    refresh(performance.now(), true); invalidate(reveal);
   }
   function workerFor(kind) {
     const worker = {state: 'loading', instance: null, timer: 0};
     if (kind === 'detect') detector = worker; else segmenter = worker;
     try {
-      const url = kind === 'detect' ? new URL('./detector-worker.js?v=25', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
+      const url = kind === 'detect' ? new URL('./detector-worker.js?v=27', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
       worker.instance = new Worker(url, {type: 'module'});
       worker.instance.onmessage = ({data}) => reply(worker, data);
       worker.instance.onerror = event => { event.preventDefault(); fail(worker); };
@@ -143,14 +147,22 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     } catch { fail(worker); }
     return worker;
   }
+  function prime() {
+    if(detector||document.hidden)return;
+    workerFor('detect');
+    // A phone warms the mask graph as soon as detection is ready, avoiding two
+    // simultaneous initialisations. Priming needs no camera or picture frames.
+    if(getProfile().parallelWarmup&&wantsGlitch()&&detector.state!=='failed')workerFor('mask');
+  }
   function start(image, isStill = false) {
     if (input === image && still === isStill) return;
-    stop();
-    input = image; still = isStill;
-    workerFor('detect');
-    // Avoid two simultaneous WASM initializations on a phone. Once the detector
-    // is ready we can warm the mask graph before the first confirmed target.
-    if (getProfile().parallelWarmup && wantsGlitch() && detector.state !== 'failed') workerFor('mask');
+    // A browser may throttle the worker behind a long permission prompt.
+    // Retry a failed speculative initialisation once when the source opens.
+    if(input||detector?.state==='failed')stop();
+    if(segmenter?.state==='failed'){release(segmenter);segmenter=null;}
+    input = image; still = isStill; paused = false;
+    prime();
+    if(detector?.state==='ready'&&wantsGlitch()&&!segmenter)workerFor('mask');
     refresh(performance.now(), true);
   }
   async function capture(job, image, w, h) {
@@ -160,7 +172,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
       if (busy !== job || generation !== job.generation) return;
       if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }
       job.timer = setTimeout(() => fail(job.worker), 10000);
-      const request = job.kind === 'detect' ? {type: 'detect', timestamp: job.time} : {type: 'segment', targetId: job.id, box: job.box, point: job.point};
+      const request = job.kind === 'detect' ? {type: 'detect', timestamp: job.time, allowProbe:job.allowProbe} : {type: 'segment', targetId: job.id, box: job.box, point: job.point};
       job.worker.instance.postMessage({...request, bitmap, generation: job.generation}, [bitmap]);
       bitmap = null;
     } catch {
@@ -175,21 +187,30 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     const target = targetAt(now);
     const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
     if (maskable && !segmenter) workerFor('mask');
-    const p=getProfile();
-    const detectEvery = Math.max(p.detectMs, Math.min(375, latency.detect * 1.7));
-    const maskEvery = Math.max(p.maskMs, Math.min(520, latency.mask * 1.65));
+    const p=getProfile(), phoneLive=p.name!=='desktop'&&!still, light=p.name==='phone-light';
+    const acquiring=phoneLive&&!target&&!selection.manual&&detectBurst<3;
+    const firstPhoneMask=phoneLive&&!firstMaskReady;
+    const quickRetry=firstPhoneMask&&maskRejected&&!relativePoint&&maskAttempts<FIRST_MASK_POINTS.length;
+    // Short, bounded acquisition burst. Keep the user's normal adaptive budget
+    // once a target exists, and never queue multiple jobs on a slow phone.
+    const detectEvery = acquiring ? Math.max(light?165:120,Math.min(375,latency.detect*1.25)) : Math.max(p.detectMs, Math.min(375, latency.detect * 1.7));
+    const maskEvery = quickRetry ? Math.max(light?185:130,Math.min(520,latency.mask*1.25)) : Math.max(p.maskMs, Math.min(520, latency.mask * 1.65));
     const detectDue = still ? !detectionDone : now - lastDetection >= detectEvery;
     const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= maskEvery);
     if (!detectDue && !maskDue) return;
-    const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || lastJob === 'detect') ? 'mask' : 'detect';
+    const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || quickRetry || lastJob === 'detect') ? 'mask' : 'detect';
     const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0,
-      edge: still ? 640 : kind === 'detect' ? p.detectEdge : p.maskEdge};
+      edge: still ? 640 : kind === 'detect' ? p.detectEdge : firstPhoneMask ? Math.min(320,p.maskEdge) : p.maskEdge};
     if (kind === 'mask') {
       const box = {...(target.observed || target.box)};
-      const point = relativePoint && {x: clamp(box.x + relativePoint.x * box.w, 0, .999999), y: clamp(box.y + relativePoint.y * box.h, 0, .999999)};
+      const prompt = relativePoint || (firstPhoneMask ? FIRST_MASK_POINTS[maskAttempts] : null);
+      const point = prompt && {x: clamp(box.x + prompt.x * box.w, 0, .999999), y: clamp(box.y + prompt.y * box.h, 0, .999999)};
       Object.assign(job, {id: target.id, box, point: point || undefined, version: selectionVersion});
-      maskAttempted = true; lastMask = now;
-    } else lastDetection = now;
+      maskAttempts++;maskAttempted = true; lastMask = now;
+    } else {
+      job.allowProbe = !phoneLive || detectBurst!==0;
+      detectBurst++;lastDetection = now;
+    }
     if (!still) lastFrame = input.currentTime;
     lastJob = kind; busy = job;
     capture(job, input, w, h);
@@ -248,5 +269,5 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   });
   coords.addEventListener('change', () => { refresh(performance.now(), true); invalidate(); });
   reduced.addEventListener('change', updateSelection);
-  return {start, stop, tick, draw, pick};
+  return {prime, start, stop, tick, draw, pick};
 }

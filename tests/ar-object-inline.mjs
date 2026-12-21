@@ -6,7 +6,7 @@ const PHONE=process.argv.includes('--phone');
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/);
-assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=26"/);
+assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=27"/);
 assert.doesNotMatch(html, /<iframe\b|focus lens|mode-help|ar-deck-detail|01 \/ Object Glitch|02 \/ Baby Tracing/i);
 const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
 let now = 100, nextRaf = 0, frameId = 0, opened = 0, requests = [], rafs = new Map();
@@ -87,10 +87,11 @@ function replyMask(worker, job) {
 await import('../ar-loader.js');
 assert.deepEqual([requests.length, workers.length, dialog.open],[0,0,false]);
 get('ar-enable').click();
-assert.deepEqual([requests.length,workers.length,dialog.open,opened,view.dataset.effect],[1,0,true,1,'object']);
+assert.deepEqual([requests.length,workers.length,dialog.open,opened,view.dataset.effect],[1,PHONE?1:0,true,1,'object']);
 assert.deepEqual(modeButtons.map(b=>b.dataset.arMode),['object','baby']);
 assert.equal(view.dataset.mode,'opening');assert.equal(get('ar-launch').hidden,true);assert.equal(get('ar-scene').hidden,true);
 await advance(1000);assert.equal(get('ar-launch').hidden,true);assert.equal(view.dataset.mode,'opening');
+assert.ok(workers.every(w=>w.sent.every(({message})=>message.type==='init')),'no frames while permission is pending');
 assert.equal(requests[0].options.audio,false);
 assert.equal(requests[0].options.video.width.ideal,PHONE?1280:1920);
 assert.equal(requests[0].options.video.height.ideal,PHONE?720:1080);
@@ -156,5 +157,38 @@ if(PHONE){
  for(let i=0;i<240;i++)await advance(16);
  assert.equal(view.dataset.previewTier,'phone');assert.equal(requests.length,4);
  get('ar-close').click();assert.ok(stable.stopped);say('adaptive phone preview backs off and recovers without restarting the camera');
+ // Compare exact scheduler decisions, not wall-clock phone benchmarking.
+ reduced.matches=false;reduced.dispatchEvent(new Event('change'));
+ get('ar-enable').click();const earlyDetector=findWorker('detector');
+ assert.equal(last(earlyDetector).message.type,'init');earlyDetector.emit({type:'ready'});
+ const earlyMask=findWorker('mask');assert.notEqual(earlyMask,sampleMask);earlyMask.emit({type:'ready'});
+ await advance(400);
+ assert.deepEqual(earlyDetector.sent.map(x=>x.message.type),['init']);
+ assert.deepEqual(earlyMask.sent.map(x=>x.message.type),['init']);
+ const quickTrack=fakeTrack();requests.at(-1).resolve(makeStream(quickTrack));await flush();
+ assert.equal(findWorker('detector'),earlyDetector);assert.equal(findWorker('mask'),earlyMask);
+ await advance(16);
+ const a=last(earlyDetector).message;assert.equal(a.allowProbe,false);assert.equal(a.type,'detect');
+ const weakCup={...targets[1],score:.62};
+ earlyDetector.emit({type:'detections',generation:a.generation,detections:[weakCup]});
+ assert.equal(view.dataset.objectTarget,'');
+ await advance(100);assert.equal(last(earlyDetector).message,a);
+ await advance(25);const b=last(earlyDetector).message;
+ assert.equal(b.timestamp-a.timestamp,125);assert.equal(b.allowProbe,true);
+ earlyDetector.emit({type:'detections',generation:b.generation,detections:[weakCup]});
+ assert.ok(view.dataset.objectTarget,'first label still requires confirmation');
+ await advance(16);
+ const m1=last(earlyMask).message;assert.equal(m1.type,'segment');assert.equal(m1.point,undefined);assert.equal(m1.bitmap.opts.resizeWidth,320);
+ function miss(m){earlyMask.emit({type:'error',generation:m.generation,targetId:m.targetId,code:'NO_VALID_MASK'});}
+ miss(m1);assert.equal(view.dataset.objectGlitch,'false');
+ await advance(110);assert.equal(last(earlyMask).message,m1);
+ await advance(24);const m2=last(earlyMask).message;
+ assert.notEqual(m1,m2);assert.equal(m1.targetId,m2.targetId);assert.deepEqual(m1.box,m2.box);assert.ok(m2.point.y>m1.box.y+m1.box.h*.5);
+ miss(m2);await advance(135);const m3=last(earlyMask).message;
+ assert.notEqual(m2,m3);assert.equal(m3.targetId,m1.targetId);assert.notDeepEqual(m3.point,m2.point);
+ replyMask(earlyMask,m3);
+ assert.equal(view.dataset.objectMask,'true');assert.equal(view.dataset.objectGlitch,'true','first valid mask paints without waiting for next frame');
+ get('ar-close').click();assert.ok(quickTrack.stopped&&earlyDetector.terminated&&earlyMask.terminated);
+ say('permission-time priming reads no frames; mobile early detections, same-target mask retry and first paint are sped up');
 }
 Object.defineProperty(globalThis,'performance',{configurable:true,value:realPerformance});

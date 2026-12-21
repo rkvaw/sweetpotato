@@ -50,7 +50,7 @@ function overlap(a, b) {
   const intersection = Math.max(0, Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) * Math.max(0, Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
   return intersection / (a.w*a.h+b.w*b.h-intersection || 1);
 }
-function detect({bitmap, timestamp, generation}) {
+function detect({bitmap, timestamp, generation, allowProbe = true}) {
   try {
     if (!detector) throw new Error('Send init and wait for ready before detect.');
     if (!(bitmap instanceof ImageBitmap) || bitmap.width <= 0 || bitmap.height <= 0) throw new Error('Expected a live ImageBitmap.');
@@ -60,7 +60,7 @@ function detect({bitmap, timestamp, generation}) {
     const {width, height} = bitmap, start = performance.now();
     const detections = detectionsAt(bitmap, timestamp, width, height);
     const clearObject = detections.some(p => p.label !== 'person' && p.score >= (p.label === 'toothbrush' ? .82 : .48) && p.box.w*p.box.h < .7);
-    if (!clearObject && timestamp - lastProbe >= PROBE_INTERVAL_MS && Math.min(width, height) >= 96) {
+    if (allowProbe && !clearObject && timestamp - lastProbe >= PROBE_INTERVAL_MS && Math.min(width, height) >= 96) {
       lastProbe = timestamp;
       try {
         const x = Math.floor(width * .16), y = Math.floor(height * .16);

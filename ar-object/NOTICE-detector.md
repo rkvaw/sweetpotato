@@ -10,7 +10,7 @@ Requests:
 
 ```js
 { type: 'init' }
-{ type: 'detect', bitmap: ImageBitmap, timestamp: number, generation: number }
+{ type: 'detect', bitmap: ImageBitmap, timestamp: number, generation: number, allowProbe?: boolean }
 { type: 'close' }
 ```
 
