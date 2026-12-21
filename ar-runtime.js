@@ -1,8 +1,9 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=25';
-import {createFaceFollow} from './ar-object/face-follow.js?v=25';
+import {createObjectMode} from './ar-object/object-mode.js?v=26';
+import {createFaceFollow} from './ar-object/face-follow.js?v=26';
+import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=26';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -109,6 +110,8 @@ const $=id=>document.getElementById(id==='camera'?'ar-camera-switch':'ar-'+id), 
 const scene=$('scene'), surface=$('effects'), G=scene.getContext('2d'), E=surface.getContext('2d');
 const thumb=Make(112,84), thumbctx=thumb.getContext('2d',{willReadFrequently:true});
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const preview=createPreviewBudget(isPhonePreview());
+frame.dataset.preview=preview.mobile?'phone':'desktop';
 let W=0,H=0,D=1,mode='entry',effects=true,strength=.78,mirrored=false,facing='environment';
 let tracks=new Map(), motes=[], worker=null,pending=false,cancelToken=0,sceneEpoch=0,stream=null,starting=false,analysisAt=-Infinity,lastSource=-1;
 let sizeRect=null,faceRect=null,faceWanted=false,faceStyled=false,pan=[0,0],fps=1,lastTick=0,lastRender=0,lastScene=0,timer=0,frameHandle=0;
@@ -145,7 +148,8 @@ function screen(){
 function resize(){
  const {width,height}=frame.getBoundingClientRect();
  if(width<1||height<1)return;
- W=width;H=height;D=Math.min(devicePixelRatio||1,2);
+ W=width;H=height;D=overlayScale(preview.profile(),devicePixelRatio||1,W,H);
+ frame.dataset.previewTier=preview.profile().name;
  for(const s of [scene,surface]){s.width=Math.round(W*D);s.height=Math.round(H*D);}
  G.setTransform(D,0,0,D,0,0);E.setTransform(D,0,0,D,0,0);
  sizeRect=null;lastScene=0;lastRender=0;
@@ -182,12 +186,12 @@ function drawContours(t,amount){
  }
 }
 function contain(w,h,sw,sh){const k=Math.min(w/sw,h/sh);return {x:(w-sw*k)*.5,y:(h-sh*k)*.5,sw:sw*k,sh:sh*k};}
-let fit='full';
-const faceFollow=createFaceFollow(()=>{setFaceFollow(false);report('Face Follow unavailable in this browser.');});
+let fit='full',faceBasis='';
+const faceFollow=createFaceFollow(()=>{setFaceFollow(false);report('Face Follow unavailable in this browser.');},preview.profile);
 function clearFacePlacement(){
- faceRect=null;
+ faceRect=null;faceBasis='';
  if(!faceStyled)return;
- for(const key of ['left','top','right','bottom','width','height','objectFit'])camera.style[key]='';
+ for(const key of ['left','top','right','bottom','width','height','objectFit','transform','transformOrigin','willChange'])camera.style[key]='';
  faceStyled=false;
 }
 function setFaceFollow(enabled){
@@ -199,11 +203,14 @@ function setFaceFollow(enabled){
 function updateFace(now){
  if(!faceWanted||!W||!H||!camera.videoWidth||!camera.videoHeight)return;
  faceFollow.tick(now,camera);
- faceRect=faceFollow.view(now,baseCameraRect(),W,H,camera.videoWidth,camera.videoHeight,mirrored);
- for(const [key,value] of Object.entries({left:`${faceRect.x}px`,top:`${faceRect.y}px`,right:'auto',bottom:'auto',width:`${faceRect.sw}px`,height:`${faceRect.sh}px`,objectFit:'fill'})){
-  if(camera.style[key]!==value)camera.style[key]=value;
+ const base=baseCameraRect(),basis=`${base.sw}/${base.sh}`;
+ faceRect=faceFollow.view(now,base,W,H,camera.videoWidth,camera.videoHeight,mirrored);
+ if(basis!==faceBasis){
+  for(const [key,value] of Object.entries({left:'0px',top:'0px',right:'auto',bottom:'auto',width:`${base.sw}px`,height:`${base.sh}px`,objectFit:'fill',transformOrigin:'0 0',willChange:'transform'}))camera.style[key]=value;
+  faceBasis=basis;faceStyled=true;
  }
- faceStyled=true;
+ const matrix=faceMatrix(base,faceRect,mirrored);
+ if(camera.style.transform!==matrix)camera.style.transform=matrix;
 }
 const cameraGrade='saturate(1.22) contrast(1.045) brightness(1.025)';
 function setFraming(value){
@@ -266,16 +273,17 @@ function scheduleVideo(){
   frameHandle=0;if(mode!=='live'||token!==cancelToken)return;
   scheduleVideo();
   if(!effects||strength===0||pending||camera.readyState<2||camera.currentTime===lastSource||fallbackWorker)return;
-  if(now-analysisAt<(reduced.matches?190:fps<.67?115:75))return;
+  const p=preview.profile();
+  if(now-analysisAt<(reduced.matches?190:Math.max(p.traceMs,fps<.67?115:75)))return;
   if(!makeWorker())return;
   analysisAt=now;lastSource=camera.currentTime;pending=true;
   try{
-   const long=fps<.67?224:288, vw=camera.videoWidth,vh=camera.videoHeight;
+   const long=Math.min(p.traceEdge,fps<.67?224:288),vw=camera.videoWidth,vh=camera.videoHeight;
    const w=Math.max(48,Math.round(vw*long/Math.max(vw,vh))),h=Math.max(48,Math.round(vh*long/Math.max(vw,vh)));
    if(thumb.width!==w||thumb.height!==h){thumb.width=w;thumb.height=h;}
    thumbctx.drawImage(camera,0,0,w,h);
    const a=thumbctx.getImageData(0,0,w,h).data;
-   worker.postMessage({type:'frame',generation:sceneEpoch,pixels:a.buffer,w,h,limit:fps<.67?22:34},[a.buffer]);
+   worker.postMessage({type:'frame',generation:sceneEpoch,pixels:a.buffer,w,h,limit:Math.min(p.traceLimit,fps<.67?22:34)},[a.buffer]);
   }catch(_){pending=false;report('This browser could not read the camera frames.');}
  };
  frameHandle=camera.requestVideoFrameCallback?camera.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
@@ -286,7 +294,7 @@ function stopEdge(){
 }
 function cancelCapture(){
  localRecording.cancelActive();
- objectMode.stop();stopEdge();faceFollow.stop();clearFacePlacement();
+ objectMode.stop();stopEdge();faceFollow.stop();clearFacePlacement();preview.reset();
  if(stream){stream.getTracks().forEach(track=>track.stop());stream=null;}
  camera.pause();camera.srcObject=null;
 }
@@ -358,7 +366,7 @@ async function requestCamera(next,switching=false){
  $('start').textContent='Cancel camera request';$('start').disabled=false;$('camera').disabled=true;
  cancelCapture();
  try{
-  const options={facingMode:switching?{exact:next}:{ideal:next},width:{ideal:1920},height:{ideal:1080},resizeMode:{ideal:'none'},frameRate:{ideal:30,max:30}};
+  const options=cameraOptions(next,switching,preview.mobile);
   let result;
   try{result=await media.getUserMedia({video:options,audio:false});}
   catch(e){
@@ -468,7 +476,8 @@ function liveEffects(now,t,str){
 // Object Glitch runs the bundled models; Baby Tracing measures 2D image features.
 let effectMode='object',lastAnalysis=0;
 const traceRenderer=createTraceRenderer();
-const objectMode=createObjectMode({panel:$('object-panel'),frame,reduced,invalidate:()=>render(performance.now(),true)});
+const objectMode=createObjectMode({panel:$('object-panel'),frame,reduced,getProfile:preview.profile,
+ invalidate:()=>render(performance.now(),!preview.mobile)});
 function syncPipelines(){
  const active=effects&&strength>0&&dialog.open&&!document.hidden;
  if(effectMode==='object'){
@@ -522,7 +531,7 @@ function bindModes(){
 function render(now,force=false){
  if(!W||!H||mode==='opening')return;
  const titleTime=(now-startClock)/1000+5.7,t=reduced.matches?5.7:titleTime;
- const sceneMs=mode==='entry'?58:38,still=objectStill();
+ const sceneMs=Math.max(mode==='entry'?58:38,preview.profile().paintMs),still=objectStill();
  if(still){
   if(force||lastScene===0){
    const v=sourceRect();G.fillStyle='#08141c';G.fillRect(0,0,W,H);G.drawImage(still,v.x,v.y,v.sw,v.sh);lastScene=now;
@@ -531,7 +540,8 @@ function render(now,force=false){
   if(!demoBuilt){buildDemo();demoBuilt=true;}
   sampleScene(G,W,H,t,reduced.matches);lastScene=now;
  }
- if(!force&&now-lastRender<(reduced.matches?135:effectMode==='object'&&mode!=='entry'?33:mode==='entry'?44:28))return;
+ const paintMs=Math.max(preview.profile().paintMs,reduced.matches?135:effectMode==='object'&&mode!=='entry'?33:mode==='entry'?44:28);
+ if(!force&&now-lastRender<paintMs)return;
  lastRender=now;E.clearRect(0,0,W,H);
  if(!effects||strength<=0)return;
  E.save();
@@ -544,7 +554,11 @@ function render(now,force=false){
 function tick(now){
  if(lastTick){const ratio=clamp(16.7/(now-lastTick),.1,1);fps+=.075*(ratio-fps);}
  lastTick=now;
- if(!document.hidden){if(mode==='live'&&stream)updateFace(now);if(effectMode==='object')objectMode.tick(now);render(now);}
+ if(!document.hidden){
+  if(mode==='live'&&stream){if(preview.observe(now))resize();updateFace(now);}
+  if(effectMode==='object')objectMode.tick(now);
+  render(now);
+ }
  sceneRaf=requestAnimationFrame(tick);
 }
 function paintExport(output){
@@ -553,7 +567,7 @@ function paintExport(output){
  C.save();C.translate(ox,oy);C.scale(scale,scale);
  if(mode==='live'){
   if(camera.readyState<2){C.restore();throw Error('Camera not ready');}
-  const r=sourceRect();C.save();if('filter' in C&&effectMode!=='object')C.filter=cameraGrade;if(mirrored){C.translate(2*r.x+r.sw,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
+  const r=sourceRect();C.save();if('filter' in C&&effectMode!=='object'&&!preview.mobile)C.filter=cameraGrade;if(mirrored){C.translate(2*r.x+r.sw,0);C.scale(-1,1);}C.drawImage(camera,r.x,r.y,r.sw,r.sh);C.restore();
  }else C.drawImage(scene,0,0,W,H);
  C.drawImage(surface,0,0,W,H);C.restore();
 }

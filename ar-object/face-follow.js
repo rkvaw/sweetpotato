@@ -1,11 +1,13 @@
 import {createFaceFraming} from './face-framing.js?v=25';
+import {DESKTOP_PREVIEW} from './preview-budget.js?v=26';
+import {createFrameSampler} from './frame-sampler.js?v=26';
 
-export function createFaceFollow(onFailure) {
-  const framing=createFaceFraming();
+export function createFaceFollow(onFailure,getProfile=()=>DESKTOP_PREVIEW) {
+  const framing=createFaceFraming(),sampler=createFrameSampler();
   let worker=null, ready=false, generation=0, request=null, timer=0, last=-Infinity,lastFrame=-1;
   function stop(){
     generation++;clearTimeout(timer);timer=0;worker?.terminate();worker=null;
-    ready=false;request=null;last=-Infinity;lastFrame=-1;framing.reset();
+    ready=false;request=null;last=-Infinity;lastFrame=-1;framing.reset();sampler.clear();
   }
   function start(){
     stop();const token=generation;
@@ -28,8 +30,7 @@ export function createFaceFollow(onFailure) {
   async function capture(camera,job,own){
     let bitmap;
     try{
-      const k=Math.min(1,320/Math.max(camera.videoWidth,camera.videoHeight));
-      bitmap=await createImageBitmap(camera,{resizeWidth:Math.max(2,Math.round(camera.videoWidth*k)),resizeHeight:Math.max(2,Math.round(camera.videoHeight*k))});
+      bitmap=await sampler.sample(camera,camera.videoWidth,camera.videoHeight,job.edge);
       if(worker!==own||request!==job)return;
       timer=setTimeout(()=>{if(worker===own&&request===job){stop();onFailure();}},3000);
       own.postMessage({type:'frame',time:job.time,bitmap},[bitmap]);bitmap=null;
@@ -37,8 +38,9 @@ export function createFaceFollow(onFailure) {
     finally{bitmap?.close();}
   }
   function tick(now,camera){
-    if(!ready||!worker||request||document.hidden||now-last<125||camera.readyState<2||!camera.videoWidth||!camera.videoHeight||camera.currentTime===lastFrame)return;
-    last=now;lastFrame=camera.currentTime;request={time:now};capture(camera,request,worker);
+    const p=getProfile();
+    if(!ready||!worker||request||document.hidden||now-last<p.faceMs||camera.readyState<2||!camera.videoWidth||!camera.videoHeight||camera.currentTime===lastFrame)return;
+    last=now;lastFrame=camera.currentTime;request={time:now,edge:p.faceEdge};capture(camera,request,worker);
   }
   return {start,stop,tick,view:framing.view};
 }

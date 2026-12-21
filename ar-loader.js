@@ -1,5 +1,5 @@
 // Static lightweight UI, but no model download or permission request on page load.
-import {createCameraExperience} from './ar-runtime.js?v=25';
+import {createCameraExperience} from './ar-runtime.js?v=26';
 const dialog = document.getElementById('ar-camera');
 const launch = document.getElementById('ar-enable');
 const status = document.getElementById('ar-launch-status');

@@ -2,10 +2,11 @@
 // Synthetic DOM, camera and worker replies: verifies wiring, not browser permission or real inference.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+const PHONE=process.argv.includes('--phone');
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/);
-assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=25"/);
+assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=26"/);
 assert.doesNotMatch(html, /<iframe\b|focus lens|mode-help|ar-deck-detail|01 \/ Object Glitch|02 \/ Baby Tracing/i);
 const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
 let now = 100, nextRaf = 0, frameId = 0, opened = 0, requests = [], rafs = new Map();
@@ -53,7 +54,7 @@ globalThis.Image=class {constructor(){this.naturalWidth=1280; this.naturalHeight
 globalThis.requestAnimationFrame=cb=>{rafs.set(++nextRaf,cb);return nextRaf;};
 globalThis.cancelAnimationFrame=id=>rafs.delete(id);
 Object.defineProperty(globalThis,'performance',{configurable:true,value:{now:()=>now}});
-Object.defineProperty(globalThis,'navigator',{configurable:true,value:{mediaDevices:{getUserMedia(options){
+Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:PHONE?'Mozilla/5.0 (Linux; Android 15; Pixel 8) Mobile Safari/537.36':'Desktop',mediaDevices:{getUserMedia(options){
  const request={options};requests.push(request);return new Promise((resolve,reject)=>Object.assign(request,{resolve,reject}));
 }}}});
 function fakeTrack(facingMode='environment'){
@@ -91,14 +92,17 @@ assert.deepEqual(modeButtons.map(b=>b.dataset.arMode),['object','baby']);
 assert.equal(view.dataset.mode,'opening');assert.equal(get('ar-launch').hidden,true);assert.equal(get('ar-scene').hidden,true);
 await advance(1000);assert.equal(get('ar-launch').hidden,true);assert.equal(view.dataset.mode,'opening');
 assert.equal(requests[0].options.audio,false);
+assert.equal(requests[0].options.video.width.ideal,PHONE?1280:1920);
+assert.equal(requests[0].options.video.height.ideal,PHONE?720:1080);
+assert.equal(view.dataset.preview,PHONE?'phone':'desktop');
 const firstTrack=fakeTrack(), first=makeStream(firstTrack);
 requests[0].resolve(first);await flush();
 assert.equal(view.dataset.mode,'live'); assert.equal(camera.srcObject,first);assert.equal(get('ar-status').textContent,'');assert.equal(get('ar-launch').hidden,true);
 const detector=findWorker('detector');assert.equal(detector.opts.type,'module');assert.equal(last(detector).message.type,'init');
-assert.equal(workers.length,2);assert.equal(last(findWorker('mask')).message.type,'init');say('one synchronous click opens the native inline dialog; models warm together only after video starts');
-
+assert.equal(workers.length,PHONE?1:2);
 detector.emit({type:'ready'});await advance();
-const detect=last(detector);assert.equal(detect.message.type,'detect');assert.equal(detect.message.bitmap.source,camera);assert.deepEqual(detect.transfer,[detect.message.bitmap]);assert.equal(detect.message.bitmap.opts.resizeWidth,576);
+assert.equal(last(findWorker('mask')).message.type,'init');say('inline opening, camera profile and desktop/phone worker warmup order');
+const detect=last(detector);assert.equal(detect.message.type,'detect');assert.equal(detect.message.bitmap.source,camera);assert.deepEqual(detect.transfer,[detect.message.bitmap]);assert.equal(detect.message.bitmap.opts.resizeWidth,PHONE?480:576);
 await advance(75);assert.equal(last(detector),detect);
 detector.emit({type:'detections',generation:detect.message.generation,detections:targets});
 assert.equal(view.dataset.objectCount,'3');assert.match(get('ar-object-readout').textContent,/^cup · 86%/);
@@ -108,11 +112,13 @@ select.value=select.options.find(o=>o.text.startsWith('bottle')).value;select.di
 assert.match(get('ar-object-readout').textContent,/^bottle/);replyMask(mask,firstMask);
 assert.equal(view.dataset.objectMask,'false');await advance();
 const secondMask=last(mask).message;assert.notEqual(secondMask.targetId,firstMask.targetId);replyMask(mask,secondMask);
+if(PHONE)await advance(45);
 assert.equal(view.dataset.objectMask,'true');assert.equal(view.dataset.objectGlitch,'true');say('auto targeting prefers a non-person object, manual choice overrides it, and stale masks are ignored');
 
 const tap=new Event('pointerdown');Object.defineProperties(tap,{clientX:{value:1280*.665},clientY:{value:720*.4}});view.dispatchEvent(tap);
 await advance();const refined=last(mask).message;assert.equal(refined.targetId,secondMask.targetId);assert.ok(Math.abs(refined.point.x-.665)<1e-8);assert.ok(Math.abs(refined.point.y-.4)<1e-8);
 mask.emit({type:'error',generation:refined.generation,targetId:refined.targetId,code:'NO_VALID_MASK'});
+if(PHONE)await advance(45);
 assert.equal(view.dataset.objectGlitch,'false');assert.match(get('ar-object-status').textContent,/No reliable mask/);
 get('ar-object-coords').checked=true;get('ar-object-coords').dispatchEvent(new Event('change'));assert.match(get('ar-object-readout').textContent,/\d+, \d+ px/);
 await advance(800);assert.equal(view.dataset.objectTarget,'');assert.match(get('ar-object-status').textContent,/Selected object lost/);say('a tap maps into source coordinates, a rejected mask never draws a rectangle, and manual targets can go lost');
@@ -122,11 +128,13 @@ clickMode('object');const secondDetector=findWorker('detector');assert.notEqual(
 assert.equal(findWorker('face'),undefined,'Face Follow is off until selected');
 const follow=get('ar-face-follow');follow.click();assert.equal(follow.attributes.get('aria-pressed'),'true');
 const face=findWorker('face');assert.equal(last(face).message.type,'init');face.emit({type:'ready'});await advance();
-const faceFrame=last(face).message;assert.equal(faceFrame.type,'frame');assert.equal(faceFrame.bitmap.opts.resizeWidth,320);
+const faceFrame=last(face).message;assert.equal(faceFrame.type,'frame');assert.equal(faceFrame.bitmap.opts.resizeWidth,PHONE?288:320);
 face.emit({type:'faces',time:faceFrame.time,faces:[{x:.55,y:.22,w:.18,h:.25,score:.95}]});
 for(let i=0;i<8;i++)await advance(50);
-assert.ok(parseFloat(camera.style.width)>1500,'eased in-page crop');assert.ok(parseFloat(camera.style.left)<0);
-follow.click();assert.equal(camera.style.width,'');assert.ok(face.terminated);assert.equal(camera.srcObject,first);
+assert.equal(camera.style.width,'1280px','video layout width stays fixed');
+const matrix=camera.style.transform.match(/^matrix\(([^)]+)\)$/)[1].split(',').map(Number);
+assert.ok(matrix[0]>1.2&&matrix[4]<0,'Face Follow eases via a transform');
+follow.click();assert.equal(camera.style.width,'');assert.equal(camera.style.transform,'');assert.ok(face.terminated);assert.equal(camera.srcObject,first);
 follow.click();const secondFace=findWorker('face');get('ar-close').click();
 assert.ok(firstTrack.stopped&&secondDetector.terminated&&secondFace.terminated);assert.equal(camera.srcObject,null);assert.equal(dialog.open,false);assert.equal(rafs.size,0);assert.equal(document.activeElement,get('ar-enable'));say('modes and opt-in Face Follow reuse the stream; Close stops the camera and all workers');
 
@@ -137,6 +145,16 @@ const sampleDetector=findWorker('detector');sampleDetector.emit({type:'ready'});
 assert.match(sample.bitmap.source.src,/\/ar-object\/assets\/sample\.png$/);assert.equal(sample.bitmap.opts.resizeWidth,640);
 sampleDetector.emit({type:'detections',generation:sample.generation,detections:targets});await advance();const sampleMask=findWorker('mask');sampleMask.emit({type:'ready'});await advance();replyMask(sampleMask,last(sampleMask).message);
 await advance(1000);assert.equal(view.dataset.objectGlitch,'true');
-reduced.matches=true;reduced.dispatchEvent(new Event('change'));assert.equal(view.dataset.objectGlitch,'false');assert.match(get('ar-object-status').textContent,/reduced motion/);
+reduced.matches=true;reduced.dispatchEvent(new Event('change'));if(PHONE)await advance(140);
+assert.equal(view.dataset.objectGlitch,'false');assert.match(get('ar-object-status').textContent,/reduced motion/);
 document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));assert.equal(dialog.open,false);assert.ok(sampleDetector.terminated&&sampleMask.terminated);say('permission denial offers a same-page sample; reduced motion suppresses distortion and hiding the tab clears processing');
+if(PHONE){
+ document.hidden=false;get('ar-enable').click();const stable=fakeTrack();requests[3].resolve(makeStream(stable));await flush();
+ assert.equal(view.dataset.previewTier,'phone');
+ for(let i=0;i<52;i++)await advance(34);
+ assert.equal(view.dataset.previewTier,'phone-light');assert.equal(camera.srcObject.getVideoTracks()[0],stable);assert.equal(requests.length,4);
+ for(let i=0;i<240;i++)await advance(16);
+ assert.equal(view.dataset.previewTier,'phone');assert.equal(requests.length,4);
+ get('ar-close').click();assert.ok(stable.stopped);say('adaptive phone preview backs off and recovers without restarting the camera');
+}
 Object.defineProperty(globalThis,'performance',{configurable:true,value:realPerformance});

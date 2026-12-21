@@ -2,16 +2,18 @@
 // camera permission, source swapping and exports are owned by the portfolio dialog.
 import {inside, iou} from './overlay.js?v=5';
 import {ConfirmedObjects,TRACK_TTL_MS} from './confirmed-objects.js?v=25';
-import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=25';
+import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=26';
+import {DESKTOP_PREVIEW} from './preview-budget.js?v=26';
+import {createFrameSampler} from './frame-sampler.js?v=26';
 
-const DETECT_MS = 220, MASK_MS = 300, MODEL_TIMEOUT_MS = 30000;
+const MODEL_TIMEOUT_MS = 30000;
 const objectArea = p => p.box.w * p.box.h;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-export function createObjectMode({panel, frame, reduced, invalidate}) {
+export function createObjectMode({panel, frame, reduced, invalidate, getProfile=()=>DESKTOP_PREVIEW}) {
   const $ = id => panel.querySelector(`#ar-object-${id}`);
   const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords');
-  const tracker = new ConfirmedObjects(), selection = new MainTarget(), glitch = createObjectGlitch();
+  const tracker = new ConfirmedObjects(), selection = new MainTarget(), glitch = createObjectGlitch(), sampler = createFrameSampler();
   let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
   let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
   let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
@@ -77,7 +79,7 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
   function stop({effectsPaused = false} = {}) {
     generation++;
     input = null; still = false; paused = effectsPaused;
-    release(detector); release(segmenter); clearTimeout(busy?.timer);
+    release(detector); release(segmenter); clearTimeout(busy?.timer);sampler.clear();
     detector = segmenter = null; busy = null;
     frame.dataset.objectGlitch = 'false';
     tracker.clear(); selection.clear(); relativePoint = null;
@@ -96,6 +98,7 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     if (worker !== detector && worker !== segmenter) return;
     if (data.type === 'ready') {
       clearTimeout(worker.timer); worker.state = 'ready';
+      if(worker===detector&&!getProfile().parallelWarmup&&wantsGlitch()&&!segmenter)workerFor('mask');
     } else if (worker.state === 'loading' || data.type === 'error' && data.code !== 'NO_VALID_MASK') {
       fail(worker); return;
     } else {
@@ -145,17 +148,15 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     stop();
     input = image; still = isStill;
     workerFor('detect');
-    // Download and initialise segmentation alongside detection, rather than
-    // paying its cold start after the first recognised target.
-    if (wantsGlitch() && detector.state !== 'failed') workerFor('mask');
+    // Avoid two simultaneous WASM initializations on a phone. Once the detector
+    // is ready we can warm the mask graph before the first confirmed target.
+    if (getProfile().parallelWarmup && wantsGlitch() && detector.state !== 'failed') workerFor('mask');
     refresh(performance.now(), true);
   }
   async function capture(job, image, w, h) {
     let bitmap;
     try {
-      const limit = still ? 640 : job.kind === 'detect' ? 576 : 384;
-      const k = Math.min(1, limit / Math.max(w, h));
-      bitmap = await createImageBitmap(image, {resizeWidth: Math.max(2, Math.round(w * k)), resizeHeight: Math.max(2, Math.round(h * k)), resizeQuality: 'medium'});
+      bitmap = await sampler.sample(image,w,h,job.edge);
       if (busy !== job || generation !== job.generation) return;
       if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }
       job.timer = setTimeout(() => fail(job.worker), 10000);
@@ -174,13 +175,15 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     const target = targetAt(now);
     const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
     if (maskable && !segmenter) workerFor('mask');
-    const detectEvery = Math.max(DETECT_MS, Math.min(375, latency.detect * 1.7));
-    const maskEvery = Math.max(MASK_MS, Math.min(520, latency.mask * 1.65));
+    const p=getProfile();
+    const detectEvery = Math.max(p.detectMs, Math.min(375, latency.detect * 1.7));
+    const maskEvery = Math.max(p.maskMs, Math.min(520, latency.mask * 1.65));
     const detectDue = still ? !detectionDone : now - lastDetection >= detectEvery;
     const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= maskEvery);
     if (!detectDue && !maskDue) return;
     const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || lastJob === 'detect') ? 'mask' : 'detect';
-    const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0};
+    const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0,
+      edge: still ? 640 : kind === 'detect' ? p.detectEdge : p.maskEdge};
     if (kind === 'mask') {
       const box = {...(target.observed || target.box)};
       const point = relativePoint && {x: clamp(box.x + relativePoint.x * box.w, 0, .999999), y: clamp(box.y + relativePoint.y * box.h, 0, .999999)};
@@ -194,12 +197,13 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
   function draw(ctx, now, {rect, width, height, mirrored, amount}) {
     const [w, h] = dimensions();
     if (!w || !h) return;
-    const target = targetAt(now), mask = currentMask(target, now);
+    const target = targetAt(now), mask = currentMask(target, now), p=getProfile();
     let crop = null;
     try {
       if (!paintFailed) crop = glitch.draw(ctx, {image: input, sourceWidth: w, sourceHeight: h, target,
         mask: objectAreaSafe(target) < .7 ? mask : null, rect: {x: rect.x, y: rect.y, w: rect.sw, h: rect.sh},
-        mirrored, width, height, strength: amount * Number(strength.value) / 100, time: now, enabled: wantsGlitch(), reduced: reduced.matches});
+        mirrored, width, height, strength: amount * Number(strength.value) / 100, time: now,
+        enabled: wantsGlitch(), reduced: reduced.matches, edge:p.glitchEdge, refreshMs:p.glitchMs});
     } catch { paintFailed = true; }
     frame.dataset.objectGlitch = String(Boolean(crop));
     if (!target) return;

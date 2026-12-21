@@ -82,17 +82,19 @@ export function createObjectGlitch(){
  const crop=document.createElement('canvas'),read=crop.getContext('2d',{willReadFrequently:true});
  let lastKey='',lastTime=-Infinity,texture=null;
  function reset(){lastKey='';lastTime=-Infinity;texture=null;crop.width=crop.height=1;}
- function draw(ctx,{image,sourceWidth,sourceHeight,target,mask,rect,mirrored,width,height,strength,time,enabled,reduced}){
+ function draw(ctx,{image,sourceWidth,sourceHeight,target,mask,rect,mirrored,width,height,strength,time,enabled,reduced,edge=384,refreshMs=166}){
   ctx.clearRect(0,0,width,height);
   if(!image||!target||!mask||mask.targetId!==target.id||!enabled||reduced||strength<=0){lastKey='';return null;}
   const b=cropBox(target.box,sourceWidth,sourceHeight);if(!b)return null;
   const left=rect.x+(mirrored?1-target.box.x-target.box.w:target.box.x)*rect.w,top=rect.y+target.box.y*rect.h,w=target.box.w*rect.w,h=target.box.h*rect.h;
   if(left+w<=0||left>=width||top+h<=0||top>=height)return null;
-  const key=`${target.id}/${sourceWidth}/${sourceHeight}/${strength}/${mask.time}`;
+  const key=`${target.id}/${sourceWidth}/${sourceHeight}/${strength}/${mask.time}/${edge}`;
   // Bounded partial-pixel effect: the live video remains the base image, not a stale crop.
-  if(key!==lastKey||time-lastTime>=166){
-   const scale=Math.min(1,384/Math.max(b.w,b.h));crop.width=Math.max(1,Math.round(b.w*scale));crop.height=Math.max(1,Math.round(b.h*scale));
-   read.drawImage(image,b.x,b.y,b.w,b.h,0,0,crop.width,crop.height);
+  if(key!==lastKey||time-lastTime>=refreshMs){
+   const scale=Math.min(1,edge/Math.max(b.w,b.h)),cw=Math.max(1,Math.round(b.w*scale)),ch=Math.max(1,Math.round(b.h*scale));
+   if(crop.width!==cw)crop.width=cw;
+   if(crop.height!==ch)crop.height=ch;
+   read.clearRect(0,0,cw,ch);read.drawImage(image,b.x,b.y,b.w,b.h,0,0,cw,ch);
    const pixels=read.getImageData(0,0,crop.width,crop.height),alpha=cropMask(mask,target.box,crop.width,crop.height);
    if(!alpha.some(v=>v>=160)){lastKey='';return null;}
    pixels.data.set(glitchPixels(pixels.data,crop.width,crop.height,strength,(target.id*7919+Math.floor(time/500))>>>0,alpha));read.putImageData(pixels,0,0);texture=crop;lastKey=key;lastTime=time;

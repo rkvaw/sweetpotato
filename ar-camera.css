@@ -35,3 +35,6 @@ html:has(.ar-camera[open]),body.ar-open{overflow:hidden!important}.ar-camera{tou
 @media(max-height:520px) and (orientation:landscape){.ar-camera .trace-panel,.ar-camera .object-panel{top:95px}}
 .ar-camera #ar-face-follow{width:100%;margin-top:7px;min-height:36px;padding:6px 10px}
 .ar-camera #ar-face-follow[aria-pressed=true]{background:#d8f4df;color:#153b35}
+.ar-camera .view[data-preview=phone] video{filter:none}
+@media(pointer:coarse){.ar-camera .mode-bar button,.ar-camera #ar-close,.ar-camera #ar-face-follow{min-height:44px}.ar-camera .popover{overscroll-behavior:contain;touch-action:pan-y}}
+@supports not (height:100dvh){.ar-camera{height:100vh}}
