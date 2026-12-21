@@ -7,7 +7,7 @@ export class MainTarget{
  constructor(){this.id=null;this.manual=false;this.point=null;}
  clear(){this.id=null;this.manual=false;this.point=null;}
  choose(objects,time){
-  const fresh=objects.filter(p=>cleanBox(p.box)&&time-p.last<=650);
+  const fresh=objects.filter(p=>cleanBox(p.box)&&time-p.last<=650&&(this.manual||p.auto!==false));
   const current=fresh.find(p=>p.id===this.id);
   if(current&&(this.manual||current.label!=='person'||!fresh.some(p=>p.label!=='person'&&p.box.w*p.box.h<.7)))return current;
   if(this.manual)return null;

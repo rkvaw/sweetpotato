@@ -1,21 +1,22 @@
 // Local Object Glitch controller. Workers only receive downscaled ImageBitmaps;
 // camera permission, source swapping and exports are owned by the portfolio dialog.
-import {ObjectTracker, inside, iou} from './overlay.js?v=5';
-import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=24';
+import {inside, iou} from './overlay.js?v=5';
+import {ConfirmedObjects,TRACK_TTL_MS} from './confirmed-objects.js?v=25';
+import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=25';
 
-const DETECT_MS = 360, MASK_MS = 460, MODEL_TIMEOUT_MS = 30000;
+const DETECT_MS = 220, MASK_MS = 300, MODEL_TIMEOUT_MS = 30000;
 const objectArea = p => p.box.w * p.box.h;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function createObjectMode({panel, frame, reduced, invalidate}) {
   const $ = id => panel.querySelector(`#ar-object-${id}`);
   const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords');
-  const tracker = new ObjectTracker(), selection = new MainTarget(), glitch = createObjectGlitch();
+  const tracker = new ConfirmedObjects(), selection = new MainTarget(), glitch = createObjectGlitch();
   let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
   let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
   let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
   let maskAttempted = false, maskRejected = false, lastUI = -Infinity, optionsKey = '';
-  let paintFailed = false, lastJob = '';
+  let paintFailed = false, lastJob = '', latency = {detect:0,mask:0};
 
   const dimensions = () => still ? [input?.naturalWidth, input?.naturalHeight] : [input?.videoWidth, input?.videoHeight];
   const wantsGlitch = () => enabled.checked && Number(strength.value) > 0 && !reduced.matches;
@@ -80,7 +81,7 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     detector = segmenter = null; busy = null;
     frame.dataset.objectGlitch = 'false';
     tracker.clear(); selection.clear(); relativePoint = null;
-    invalidateMask(); detectionDone = false; lastJob = '';
+    invalidateMask(); detectionDone = false; lastJob = ''; latency = {detect:0,mask:0};
     lastDetection = lastFrame = -Infinity;
     refresh(performance.now(), true);
   }
@@ -101,12 +102,12 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
       const job = busy;
       if (!job || job.worker !== worker || data.generation !== generation) return;
       clearTimeout(job.timer); busy = null;
-      const now = performance.now();
+      const now = performance.now(), elapsed = now-job.time;
+      latency[job.kind] = latency[job.kind] ? latency[job.kind]*.65+elapsed*.35 : elapsed;
       if (data.type === 'detections' && job.kind === 'detect') {
-        if (still || now - job.time < 650) {
+        if (still || elapsed < TRACK_TTL_MS) {
           const previous = selection.id;
-          if (!still) tracker.items = tracker.visible(job.time);
-          tracker.update(data.detections, job.time);
+          tracker.update(data.detections, job.time, {still});
           detectionDone = true;
           if (targetAt(now)?.id !== previous) { relativePoint = selection.manual ? relativePoint : null; invalidateMask(); }
         }
@@ -129,7 +130,7 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     const worker = {state: 'loading', instance: null, timer: 0};
     if (kind === 'detect') detector = worker; else segmenter = worker;
     try {
-      const url = kind === 'detect' ? new URL('./detector-worker.js?v=24', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
+      const url = kind === 'detect' ? new URL('./detector-worker.js?v=25', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
       worker.instance = new Worker(url, {type: 'module'});
       worker.instance.onmessage = ({data}) => reply(worker, data);
       worker.instance.onerror = event => { event.preventDefault(); fail(worker); };
@@ -143,7 +144,11 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     if (input === image && still === isStill) return;
     stop();
     input = image; still = isStill;
-    workerFor('detect'); refresh(performance.now(), true);
+    workerFor('detect');
+    // Download and initialise segmentation alongside detection, rather than
+    // paying its cold start after the first recognised target.
+    if (wantsGlitch() && detector.state !== 'failed') workerFor('mask');
+    refresh(performance.now(), true);
   }
   async function capture(job, image, w, h) {
     let bitmap;
@@ -169,10 +174,12 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     const target = targetAt(now);
     const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
     if (maskable && !segmenter) workerFor('mask');
-    const detectDue = still ? !detectionDone : now - lastDetection >= DETECT_MS;
-    const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= MASK_MS);
+    const detectEvery = Math.max(DETECT_MS, Math.min(375, latency.detect * 1.7));
+    const maskEvery = Math.max(MASK_MS, Math.min(520, latency.mask * 1.65));
+    const detectDue = still ? !detectionDone : now - lastDetection >= detectEvery;
+    const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= maskEvery);
     if (!detectDue && !maskDue) return;
-    const kind = maskDue && (!detectDue || lastJob === 'detect') ? 'mask' : 'detect';
+    const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || lastJob === 'detect') ? 'mask' : 'detect';
     const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0};
     if (kind === 'mask') {
       const box = {...(target.observed || target.box)};

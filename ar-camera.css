@@ -33,3 +33,5 @@ html:has(.ar-camera[open]),body.ar-open{overflow:hidden!important}.ar-camera{tou
 .ar-camera .trace-panel,.ar-camera .object-panel{top:133px}
 @media(max-width:650px){.ar-camera .trace-panel,.ar-camera .object-panel{top:112px}}
 @media(max-height:520px) and (orientation:landscape){.ar-camera .trace-panel,.ar-camera .object-panel{top:95px}}
+.ar-camera #ar-face-follow{width:100%;margin-top:7px;min-height:36px;padding:6px 10px}
+.ar-camera #ar-face-follow[aria-pressed=true]{background:#d8f4df;color:#153b35}

@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import {registerHooks} from 'node:module';
+import {ConfirmedObjects} from '../ar-object/confirmed-objects.js';
+import {MainTarget} from '../ar-object/glitch.js';
+import {faceCrop,createFaceFraming} from '../ar-object/face-framing.js';
+
+const object = (label,score,x=.28)=>({label,score,box:{x,y:.31,w:.2,h:.26}});
+const tracker=new ConfirmedObjects(), selected=new MainTarget();
+tracker.update([object('toothbrush',.61)],10);
+assert.deepEqual(tracker.visible(10),[],'one plausible but weak toothbrush is not shown');
+tracker.update([object('cup',.51,.29)],230);
+assert.deepEqual(tracker.visible(230),[],'different labels do not confirm each other');
+tracker.update([object('cup',.56,.31)],450);
+const cup=selected.choose(tracker.visible(450),450);assert.equal(cup.label,'cup');
+tracker.update([object('cup',.60,.37),object('toothbrush',.69,.63)],670);
+assert.equal(selected.choose(tracker.visible(670),670).id,cup.id,'small movement preserves the crop/ID');
+assert.ok(!tracker.visible(670).some(x=>x.label==='toothbrush'));
+tracker.clear();selected.clear();
+for(let i=1;i<3;i++)tracker.update([object('toothbrush',.79)],i*220);
+assert.equal(tracker.visible(440).length,1,'repeat candidate can be manually selected');
+assert.equal(selected.choose(tracker.visible(440),440),null,'auto requires more evidence');
+assert.ok(selected.select([.34,.4],tracker.visible(440),440));assert.equal(selected.choose(tracker.visible(440),440).label,'toothbrush');
+selected.clear();tracker.update([object('toothbrush',.79)],660);
+assert.equal(selected.choose(tracker.visible(660),660).label,'toothbrush','strong sustained evidence can activate the legitimate class');
+assert.equal(selected.choose(tracker.visible(1400),1400),null,'expired object is not treated as current');
+tracker.clear();tracker.update([object('book',.92)],1500);assert.equal(tracker.visible(1500)[0].label,'book','strong ordinary label is fast');
+tracker.clear();tracker.update([object('toothbrush',.61)],1600,{still:true});selected.clear();assert.equal(selected.choose(tracker.visible(1600),1600),null);
+console.log('PASS unstable labels are rejected, confident objects are immediate, and a weak toothbrush no longer wins Auto');
+
+const W=1280,H=720,SW=1920,SH=1080,base={x:0,y:0,sw:W,sh:H};
+const face={x:.49,y:.25,w:.16,h:.26,score:.87};
+const standard=faceCrop(face,W,H,SW,SH),mirror=faceCrop(face,W,H,SW,SH,true);
+assert.ok(standard.sw>W);assert.ok(Math.abs(standard.x+(face.x+face.w/2)*standard.sw-W/2)<1e-6);
+assert.ok(Math.abs(mirror.x+(1-face.x-face.w/2)*mirror.sw-W/2)<1e-6);
+assert.ok(Math.abs(face.h*standard.sh/H-.48)<1e-6);
+const edge=faceCrop({x:.01,y:.01,w:.04,h:.05},W,H,SW,SH);assert.ok(edge.sw<=W*3.5&&edge.x<=0&&edge.y<=0&&edge.x+edge.sw>=W&&edge.y+edge.sh>=H);
+const fit=createFaceFraming(),view=t=>({...fit.view(t,base,W,H,SW,SH,false)});
+fit.observe([face],20);assert.ok(view(20).sw<standard.sw);assert.ok(view(60).sw>W);
+const last=view(80);fit.observe([{...face,x:.06,score:.99}],130);assert.ok(view(150).x<last.x,'an unrelated off-centre face does not steal the first lock');
+for(let t=175;t<3000;t+=25)view(t);
+assert.equal(view(3000).sw,W,'wide framing returns after the face is gone');
+fit.reset();assert.deepEqual(view(3001),base);
+console.log('PASS centred and mirrored face crop, crop limit, smoothing, target lock and loss recovery');
+
+const messages=[];let listener, options;
+class Bitmap {width=320;height=180;close(){this.closed=true;}}
+Object.assign(globalThis,{ImageBitmap:Bitmap,OffscreenCanvas:class{},self:{postMessage:m=>messages.push(m),addEventListener:(_,cb)=>listener=cb}});
+globalThis.__faceGraph={FilesetResolver:{async forVisionTasks(){return {}; }},FaceDetector:{async createFromOptions(_,o){options=o;return {detectForVideo(){return {detections:[{boundingBox:{originX:80,originY:45,width:64,height:90},categories:[{score:.93}]}]};}};}}};
+const hooks=registerHooks({load(url,ctx,next){return url.endsWith('/vision_bundle.mjs')?{format:'module',shortCircuit:true,source:'export const {FaceDetector,FilesetResolver}=globalThis.__faceGraph;'}:next(url,ctx);}});
+await import('../ar-object/face-worker.js');hooks.deregister();
+const send=async data=>{listener({data});await new Promise(setImmediate);return messages.at(-1);};
+assert.equal((await send({type:'init'})).type,'ready');assert.ok(options.baseOptions.modelAssetPath.endsWith('/models/blaze_face_short_range.tflite'));
+const b=new Bitmap(),reply=await send({type:'frame',time:23,bitmap:b});assert.ok(b.closed);assert.equal(reply.type,'faces');assert.equal(reply.time,23);
+assert.ok(Math.abs(reply.faces[0].w-.2)<1e-10);assert.equal(reply.faces[0].h,.5);assert.deepEqual(Object.keys(reply.faces[0]),['x','y','w','h','score']);
+const duplicate=new Bitmap();assert.equal((await send({type:'frame',time:23,bitmap:duplicate})).type,'error');assert.ok(duplicate.closed);
+console.log('PASS face worker uses local model path, emits only normalized detection boxes and closes every bitmap');

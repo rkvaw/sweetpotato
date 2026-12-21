@@ -38,7 +38,7 @@ function detectionsAt(image, stamp, width, height, region) {
     const box = detection.boundingBox, label = category?.categoryName || category?.displayName;
     if (!label || !Number.isFinite(category.score) || !box ||
         ![box.originX, box.originY, box.width, box.height].every(Number.isFinite) || box.width <= 0 || box.height <= 0) return null;
-    if (region && (label === 'person' || category.score < .34 || box.originX <= 1 || box.originY <= 1 ||
+    if (region && (label === 'person' || category.score < (label === 'toothbrush' ? .63 : .42) || box.originX <= 1 || box.originY <= 1 ||
         box.originX + box.width >= region.w - 1 || box.originY + box.height >= region.h - 1)) return null;
     const left = box.originX + (region?.x || 0), top = box.originY + (region?.y || 0);
     const x = clamp(left / width), y = clamp(top / height);
@@ -59,7 +59,7 @@ function detect({bitmap, timestamp, generation}) {
     lastRequest = timestamp;
     const {width, height} = bitmap, start = performance.now();
     const detections = detectionsAt(bitmap, timestamp, width, height);
-    const clearObject = detections.some(p => p.label !== 'person' && p.score >= .34 && p.box.w*p.box.h < .7);
+    const clearObject = detections.some(p => p.label !== 'person' && p.score >= (p.label === 'toothbrush' ? .82 : .48) && p.box.w*p.box.h < .7);
     if (!clearObject && timestamp - lastProbe >= PROBE_INTERVAL_MS && Math.min(width, height) >= 96) {
       lastProbe = timestamp;
       try {
