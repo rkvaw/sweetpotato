@@ -1,7 +1,7 @@
 // Local Object Glitch controller. Workers only receive downscaled ImageBitmaps;
 // camera permission, source swapping and exports are owned by the portfolio dialog.
 import {ObjectTracker, inside, iou} from './overlay.js?v=5';
-import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=5';
+import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=24';
 
 const DETECT_MS = 360, MASK_MS = 460, MODEL_TIMEOUT_MS = 30000;
 const objectArea = p => p.box.w * p.box.h;
@@ -50,9 +50,9 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     let text;
     if (paused) text = 'Effects paused.';
     else if (!input) text = 'Enable the camera or choose a sample or image.';
-    else if (detector?.state === 'failed') text = 'Object model unavailable. Baby Tracing and Focus Lens still work.';
+    else if (detector?.state === 'failed') text = 'Object model unavailable. Baby Tracing still works.';
     else if (detector?.state !== 'ready' || !detectionDone) text = 'Loading local object detection…';
-    else if (!target) text = selection.manual ? 'Selected object lost. Choose Auto target to continue.' : 'No supported target. Try a cup, bottle or book.';
+    else if (!target) text = selection.manual ? 'Selected object lost. Choose Auto target to continue.' : '';
     else if (objectArea(target) >= .7) text = 'Target fills the view. Move back to use the effect.';
     else if (reduced.matches) text = 'Object detected · glitch off for reduced motion.';
     else if (!wantsGlitch()) text = 'Object detected · glitch off.';
@@ -117,7 +117,9 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
           objectMask = {targetId: job.id, width: data.width, height: data.height, pixels, box: job.box, time: job.time};
           maskRejected = false;
         } else if (data.type === 'error' || same) {
-          objectMask = null; maskRejected = true;
+          // Keep only a still-fresh mask for this same target through a missed refresh.
+          // A lost/moved target or expired mask is immediately ineligible to draw.
+          if (!currentMask(target, now)) { objectMask = null; maskRejected = true; }
         }
       }
     }
@@ -127,7 +129,7 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
     const worker = {state: 'loading', instance: null, timer: 0};
     if (kind === 'detect') detector = worker; else segmenter = worker;
     try {
-      const url = kind === 'detect' ? new URL('./detector-worker.js?v=5', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
+      const url = kind === 'detect' ? new URL('./detector-worker.js?v=24', import.meta.url) : new URL('./mask-worker.js?v=5', import.meta.url);
       worker.instance = new Worker(url, {type: 'module'});
       worker.instance.onmessage = ({data}) => reply(worker, data);
       worker.instance.onerror = event => { event.preventDefault(); fail(worker); };
@@ -146,7 +148,8 @@ export function createObjectMode({panel, frame, reduced, invalidate}) {
   async function capture(job, image, w, h) {
     let bitmap;
     try {
-      const k = Math.min(1, (still ? 640 : 384) / Math.max(w, h));
+      const limit = still ? 640 : job.kind === 'detect' ? 576 : 384;
+      const k = Math.min(1, limit / Math.max(w, h));
       bitmap = await createImageBitmap(image, {resizeWidth: Math.max(2, Math.round(w * k)), resizeHeight: Math.max(2, Math.round(h * k)), resizeQuality: 'medium'});
       if (busy !== job || generation !== job.generation) return;
       if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }

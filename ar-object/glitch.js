@@ -34,19 +34,31 @@ export function glitchPixels(source,width,height,strength,seed=1,mask=null){
  const r=random(seed),shift=Math.max(1,Math.round(1+amount*8));
  const bands=Array.from({length:Math.min(9,2+Math.floor(amount*6))},()=>({y:Math.floor(r()*height),h:1+Math.floor(r()*(2+height*.018)),dx:Math.round((r()*2-1)*shift*2)}));
  const blocks=Array.from({length:Math.floor(amount*5)},()=>({x:Math.floor(r()*width),y:Math.floor(r()*height),w:Math.max(3,Math.floor(width*(.04+r()*.07))),h:Math.max(2,Math.floor(height*(.02+r()*.03))),dx:Math.round((r()*2-1)*shift*2),dy:Math.round((r()*2-1)*3)}));
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  let sx=x,sy=y;for(const b of bands)if(y>=b.y&&y<b.y+b.h){sx=x+b.dx;break;}
-  for(const b of blocks)if(x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h){sx=x+b.dx;sy=y+b.dy;break;}
-  sy=bound(sy,0,height-1);sx=bound(sx,0,width-1);
-  const index=(y*width+x)*4,channelShift=Math.round(shift*.7);
-  const red=(sy*width+bound(sx+channelShift,0,width-1))*4,green=(sy*width+sx)*4,blue=(sy*width+bound(sx-channelShift,0,width-1))*4;
-  const selected=!mask||mask[index/4]>=160;
-  out[index]=!mask||mask[red/4]>=160?source[red]:source[index];
-  out[index+1]=!mask||mask[green/4]>=160?source[green+1]:source[index+1];
-  out[index+2]=!mask||mask[blue/4]>=160?source[blue+2]:source[index+2];
-  const boundary=x>1&&y>1&&x<width-2&&y<height-2;
-  const different=Math.abs(out[index]-source[index])+Math.abs(out[index+1]-source[index+1])+Math.abs(out[index+2]-source[index+2])>8;
-  out[index+3]=selected&&(!mask||boundary&&different)?source[index+3]:0;
+ const stripeGap=Math.max(6,Math.round(height/12)),stripePhase=Math.floor(r()*stripeGap),stripeWidth=Math.max(1,Math.round(height*.012));
+ const violet=[160,99,244],blue=[66,138,248];
+ for(let y=0;y<height;y++){
+  const band=bands.find(b=>y>=b.y&&y<b.y+b.h);
+  const stripe=(y+stripePhase)%stripeGap<stripeWidth;
+  const tint=(Math.floor((y+stripePhase)/stripeGap)+(seed&1))%2?violet:blue;
+  const activeBlocks=blocks.filter(b=>y>=b.y&&y<b.y+b.h);
+  for(let x=0;x<width;x++){
+   let block=null;
+   for(const b of activeBlocks)if(x>=b.x&&x<b.x+b.w){block=b;break;}
+   const sx=bound(x+(block?.dx??band?.dx??0),0,width-1),sy=bound(y+(block?.dy??0),0,height-1);
+   const index=(y*width+x)*4,channelShift=Math.round(shift*.7);
+   const red=(sy*width+bound(sx+channelShift,0,width-1))*4,green=(sy*width+sx)*4,blueIndex=(sy*width+bound(sx-channelShift,0,width-1))*4;
+   const selected=!mask||mask[index/4]>=160;
+   out[index]=!mask||mask[red/4]>=160?source[red]:source[index];
+   out[index+1]=!mask||mask[green/4]>=160?source[green+1]:source[index+1];
+   out[index+2]=!mask||mask[blueIndex/4]>=160?source[blueIndex+2]:source[index+2];
+   // A restrained chromatic scan remains visible on a still, flat-colour object.
+   // Only a few bands/blocks are coloured, and only inside the measured mask.
+   const tintMix=mask&&selected&&(band||block||stripe)?amount*(block ? .4 : .30):0;
+   if(tintMix)for(let c=0;c<3;c++)out[index+c]+= (tint[c]-out[index+c])*tintMix;
+   const boundary=x>1&&y>1&&x<width-2&&y<height-2;
+   const different=Math.abs(out[index]-source[index])+Math.abs(out[index+1]-source[index+1])+Math.abs(out[index+2]-source[index+2])>3;
+   out[index+3]=selected&&(!mask||boundary&&different)?Math.round(source[index+3]*(tintMix ? .85 : 1)):0;
+  }
  }
  return out;
 }

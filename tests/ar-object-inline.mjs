@@ -5,8 +5,8 @@ import {readFile} from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/);
-assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=23"/);
-assert.doesNotMatch(html, /<iframe\b/i);
+assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=24"/);
+assert.doesNotMatch(html, /<iframe\b|focus lens|mode-help|ar-deck-detail|01 \/ Object Glitch|02 \/ Baby Tracing/i);
 const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
 let now = 100, nextRaf = 0, frameId = 0, opened = 0, requests = [], rafs = new Map();
 const realPerformance = globalThis.performance;
@@ -87,15 +87,18 @@ await import('../ar-loader.js');
 assert.deepEqual([requests.length, workers.length, dialog.open],[0,0,false]);
 get('ar-enable').click();
 assert.deepEqual([requests.length,workers.length,dialog.open,opened,view.dataset.effect],[1,0,true,1,'object']);
+assert.deepEqual(modeButtons.map(b=>b.dataset.arMode),['object','baby']);
+assert.equal(view.dataset.mode,'opening');assert.equal(get('ar-launch').hidden,true);assert.equal(get('ar-scene').hidden,true);
+await advance(1000);assert.equal(get('ar-launch').hidden,true);assert.equal(view.dataset.mode,'opening');
 assert.equal(requests[0].options.audio,false);
 const firstTrack=fakeTrack(), first=makeStream(firstTrack);
 requests[0].resolve(first);await flush();
-assert.equal(view.dataset.mode,'live'); assert.equal(camera.srcObject,first);
+assert.equal(view.dataset.mode,'live'); assert.equal(camera.srcObject,first);assert.equal(get('ar-status').textContent,'');assert.equal(get('ar-launch').hidden,true);
 const detector=findWorker('detector');assert.equal(detector.opts.type,'module');assert.equal(last(detector).message.type,'init');
 assert.equal(workers.length,1);say('one synchronous click opens the native inline dialog and requests video only; model starts after the camera');
 
 detector.emit({type:'ready'});await advance();
-const detect=last(detector);assert.equal(detect.message.type,'detect');assert.equal(detect.message.bitmap.source,camera);assert.deepEqual(detect.transfer,[detect.message.bitmap]);assert.equal(detect.message.bitmap.opts.resizeWidth,384);
+const detect=last(detector);assert.equal(detect.message.type,'detect');assert.equal(detect.message.bitmap.source,camera);assert.deepEqual(detect.transfer,[detect.message.bitmap]);assert.equal(detect.message.bitmap.opts.resizeWidth,576);
 await advance(75);assert.equal(last(detector),detect);
 detector.emit({type:'detections',generation:detect.message.generation,detections:targets});
 assert.equal(view.dataset.objectCount,'3');assert.match(get('ar-object-readout').textContent,/^cup · 86%/);
@@ -115,7 +118,6 @@ get('ar-object-coords').checked=true;get('ar-object-coords').dispatchEvent(new E
 await advance(800);assert.equal(view.dataset.objectTarget,'');assert.match(get('ar-object-status').textContent,/Selected object lost/);say('a tap maps into source coordinates, a rejected mask never draws a rectangle, and manual targets can go lost');
 
 clickMode('baby');assert.equal(camera.srcObject,first);assert.equal(requests.length,1);assert.ok(detector.terminated&&mask.terminated);
-clickMode('focus');assert.equal(camera.srcObject,first);assert.equal(requests.length,1);
 clickMode('object');const secondDetector=findWorker('detector');assert.notEqual(secondDetector,detector);assert.equal(camera.srcObject,first);
 get('ar-close').click();assert.ok(firstTrack.stopped&&secondDetector.terminated);assert.equal(camera.srcObject,null);assert.equal(dialog.open,false);assert.equal(rafs.size,0);assert.equal(document.activeElement,get('ar-enable'));say('mode changes reuse the stream; Close stops camera and both worker types');
 

@@ -1,110 +1,100 @@
 // SPDX-License-Identifier: Apache-2.0
-// Local-only MediaPipe adapter. See NOTICE-detector.md for protocol and provenance.
+// Local MediaPipe detector. The bounded centre probe reuses the same graph and bitmap.
 import { FilesetResolver, ObjectDetector } from './vendor/mediapipe/vision_bundle.mjs';
 
-let detector = null;
-let canvas = null;
-let lastTimestamp = -Infinity;
-let closing = false;
-let queue = Promise.resolve();
-
-const asset = (path) => new URL(path, import.meta.url).href;
-const clamp = (n) => Math.max(0, Math.min(1, n));
-const messageOf = (error) => error instanceof Error ? error.message : String(error);
+const asset = path => new URL(path, import.meta.url).href;
+const clamp = n => Math.max(0, Math.min(1, n));
+const MAX_RESULTS = 8, PROBE_INTERVAL_MS = 1150;
+let detector = null, graphCanvas = null, crop = null;
+let lastRequest = -Infinity, lastGraph = -Infinity, lastProbe = -Infinity;
+let closing = false, queue = Promise.resolve();
 
 async function initialise() {
-  if (detector) {
-    self.postMessage({ type: 'ready' });
-    return;
+  if (!detector) {
+    if (typeof OffscreenCanvas !== 'function') throw new Error('Object detection requires OffscreenCanvas.');
+    const files = await FilesetResolver.forVisionTasks(asset('./vendor/mediapipe/wasm'), true);
+    files.crossOriginStorage = false;
+    graphCanvas = new OffscreenCanvas(1, 1);
+    try {
+      detector = await ObjectDetector.createFromOptions(files, {
+        baseOptions: {modelAssetPath: asset('./models/efficientdet_lite0_uint8.tflite'), delegate: 'CPU'},
+        canvas: graphCanvas, runningMode: 'VIDEO', maxResults: MAX_RESULTS, scoreThreshold: .28,
+      });
+    } catch (error) {
+      graphCanvas.width = graphCanvas.height = 0; graphCanvas = null;
+      throw error;
+    }
+    lastRequest = lastGraph = lastProbe = -Infinity;
   }
-  if (typeof OffscreenCanvas !== 'function') {
-    throw new Error('Object detection in this worker requires OffscreenCanvas.');
-  }
-  const files = await FilesetResolver.forVisionTasks(asset('./vendor/mediapipe/wasm'), true);
-  files.crossOriginStorage = false;
-  canvas = new OffscreenCanvas(1, 1);
-  try {
-    detector = await ObjectDetector.createFromOptions(files, {
-      baseOptions: {
-        modelAssetPath: asset('./models/efficientdet_lite0_uint8.tflite'),
-        delegate: 'CPU',
-      },
-      canvas,
-      runningMode: 'VIDEO',
-      maxResults: 6,
-      scoreThreshold: 0.35,
-    });
-  } catch (error) {
-    canvas.width = canvas.height = 0;
-    canvas = null;
-    throw error;
-  }
-  lastTimestamp = -Infinity;
-  self.postMessage({ type: 'ready' });
+  self.postMessage({type: 'ready'});
 }
 
-function detect({ bitmap, timestamp, generation }) {
+function detectionsAt(image, stamp, width, height, region) {
+  // MediaPipe's VIDEO clock also advances during an optional second pass.
+  lastGraph = Math.max(stamp, lastGraph + .01);
+  const result = detector.detectForVideo(image, lastGraph);
+  return result.detections.slice(0, MAX_RESULTS).map(detection => {
+    const category = detection.categories.reduce((best, current) => !best || current.score > best.score ? current : best, null);
+    const box = detection.boundingBox, label = category?.categoryName || category?.displayName;
+    if (!label || !Number.isFinite(category.score) || !box ||
+        ![box.originX, box.originY, box.width, box.height].every(Number.isFinite) || box.width <= 0 || box.height <= 0) return null;
+    if (region && (label === 'person' || category.score < .34 || box.originX <= 1 || box.originY <= 1 ||
+        box.originX + box.width >= region.w - 1 || box.originY + box.height >= region.h - 1)) return null;
+    const left = box.originX + (region?.x || 0), top = box.originY + (region?.y || 0);
+    const x = clamp(left / width), y = clamp(top / height);
+    const w = Math.max(0, clamp((left + box.width) / width) - x), h = Math.max(0, clamp((top + box.height) / height) - y);
+    return w > .005 && h > .005 ? {label, score: category.score, box: {x,y,w,h}} : null;
+  }).filter(Boolean);
+}
+function overlap(a, b) {
+  const intersection = Math.max(0, Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x)) * Math.max(0, Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+  return intersection / (a.w*a.h+b.w*b.h-intersection || 1);
+}
+function detect({bitmap, timestamp, generation}) {
   try {
     if (!detector) throw new Error('Send init and wait for ready before detect.');
-    if (!(bitmap instanceof ImageBitmap) || bitmap.width <= 0 || bitmap.height <= 0) {
-      throw new Error('detect requires a live, non-empty ImageBitmap.');
-    }
-    if (!Number.isFinite(timestamp) || timestamp < 0 || timestamp <= lastTimestamp) {
-      throw new Error('timestamp must be finite, non-negative and strictly increasing in milliseconds.');
-    }
-    if (!Number.isFinite(generation)) throw new Error('generation must be a finite number.');
-    const width = bitmap.width;
-    const height = bitmap.height;
-    // Mark even a failed invocation consumed: MediaPipe may already have advanced its graph clock.
-    lastTimestamp = timestamp;
-    const start = performance.now();
-    const result = detector.detectForVideo(bitmap, timestamp);
-    const ms = performance.now() - start;
-    const detections = result.detections.slice(0, 6).map((detection) => {
-      const category = detection.categories.reduce((best, current) =>
-        !best || current.score > best.score ? current : best, null);
-      const box = detection.boundingBox;
-      const label = category?.categoryName || category?.displayName;
-      if (!label || !Number.isFinite(category.score) || !box ||
-          ![box.originX, box.originY, box.width, box.height].every(Number.isFinite) ||
-          box.width < 0 || box.height < 0) {
-        throw new Error('MediaPipe returned a detection without valid model label, score or box.');
+    if (!(bitmap instanceof ImageBitmap) || bitmap.width <= 0 || bitmap.height <= 0) throw new Error('Expected a live ImageBitmap.');
+    if (!Number.isFinite(timestamp) || timestamp < 0 || timestamp <= lastRequest) throw new Error('Timestamps must strictly increase.');
+    if (!Number.isFinite(generation)) throw new Error('Invalid source generation.');
+    lastRequest = timestamp;
+    const {width, height} = bitmap, start = performance.now();
+    const detections = detectionsAt(bitmap, timestamp, width, height);
+    const clearObject = detections.some(p => p.label !== 'person' && p.score >= .34 && p.box.w*p.box.h < .7);
+    if (!clearObject && timestamp - lastProbe >= PROBE_INTERVAL_MS && Math.min(width, height) >= 96) {
+      lastProbe = timestamp;
+      try {
+        const x = Math.floor(width * .16), y = Math.floor(height * .16);
+        const w = width - x*2, h = height - y*2;
+        crop ??= new OffscreenCanvas(w, h);
+        if (crop.width !== w) crop.width = w;
+        if (crop.height !== h) crop.height = h;
+        const ctx = crop.getContext('2d');
+        if (ctx) {
+          ctx.clearRect(0,0,w,h); ctx.drawImage(bitmap,x,y,w,h,0,0,w,h);
+          for (const p of detectionsAt(crop, timestamp, width, height, {x,y,w,h})) {
+            if (!detections.some(q => q.label === p.label && overlap(p.box,q.box) > .45)) detections.push(p);
+          }
+        }
+      } catch { // A failed optional probe must not discard the full-frame detections.
       }
-      const x = clamp(box.originX / width);
-      const y = clamp(box.originY / height);
-      const right = clamp((box.originX + box.width) / width);
-      const bottom = clamp((box.originY + box.height) / height);
-      return {
-        label,
-        score: category.score,
-        box: { x, y, w: Math.max(0, right - x), h: Math.max(0, bottom - y) },
-      };
-    });
-    self.postMessage({ type: 'detections', generation, detections, ms });
-  } finally {
-    // Ownership transfers to the worker; release on success and on every error path.
-    if (bitmap instanceof ImageBitmap) bitmap.close();
-  }
+    }
+    detections.sort((a,b) => b.score-a.score);
+    self.postMessage({type: 'detections', generation, detections: detections.slice(0, MAX_RESULTS), ms: performance.now() - start});
+  } finally { if (bitmap instanceof ImageBitmap) bitmap.close(); }
 }
-
 function dispose() {
-  try {
-    detector?.close();
-  } finally {
+  try { detector?.close(); }
+  finally {
     detector = null;
-    if (canvas) canvas.width = canvas.height = 0;
-    canvas = null;
+    if (graphCanvas) graphCanvas.width = graphCanvas.height = 0;
+    if (crop) crop.width = crop.height = 0;
+    graphCanvas = crop = null;
     self.close();
   }
 }
-
 self.addEventListener('message', ({ data }) => {
-  if (closing) {
-    if (data?.bitmap instanceof ImageBitmap) data.bitmap.close();
-    return;
-  }
+  if (closing) { if (data?.bitmap instanceof ImageBitmap) data.bitmap.close(); return; }
   if (data?.type === 'close') closing = true;
-  // Serialize asynchronous init, inference and close, including messages sent during init.
   queue = queue.then(async () => {
     switch (data?.type) {
       case 'init': await initialise(); break;
@@ -114,5 +104,5 @@ self.addEventListener('message', ({ data }) => {
         if (data?.bitmap instanceof ImageBitmap) data.bitmap.close();
         throw new Error('Unknown detector message type.');
     }
-  }).catch((error) => self.postMessage({ type: 'error', message: messageOf(error) }));
+  }).catch(error => self.postMessage({type: 'error', message: error instanceof Error ? error.message : String(error)}));
 });

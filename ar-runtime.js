@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
-import {createTraceRenderer} from './ar-trace.js?v=22';
+import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=23';
+import {createObjectMode} from './ar-object/object-mode.js?v=24';
 export function createCameraExperience(dialog){
 'use strict';
 const TAU=Math.PI*2, clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)), mix=(a,b,t)=>a+(b-a)*t;
@@ -114,7 +114,7 @@ let sizeRect=null,pan=[0,0],fps=1,lastTick=0,lastRender=0,lastScene=0,timer=0,fr
 let sceneRaf=0,fallbackWorker=false;
 const startClock=performance.now();
 const halos=palette.map(color=>{const c=Make(24,24),g=c.getContext('2d');warm(g,12,12,12,color+'e8',color+'00');return c;});
-const normalDraw=()=>mode!=='live';
+const normalDraw=()=>mode==='demo'||mode==='entry';
 const sampleUrl=new URL('./ar-object/assets/sample.png',import.meta.url).href;
 let stillImage=null,stillIsLocal=false,stillUrl=null;
 const objectStill=()=>mode==='demo'&&effectMode==='object'?stillImage:null;
@@ -128,15 +128,17 @@ function report(text='',duration=4100){
 }
 function setStatus(text,live=false){$('status').textContent=text;$('status').dataset.live=String(live);}
 function screen(){
+ const active=mode==='live'||mode==='demo';
  frame.dataset.mode=mode;
- $('launch').hidden=mode!=='entry';$('controls').hidden=mode==='entry';
- $('camera').hidden=mode!=='live';$('framing').hidden=mode!=='live';camera.hidden=mode!=='live';scene.hidden=mode==='live';
+ frame.setAttribute('aria-busy',String(mode==='opening'));
+ $('launch').hidden=mode!=='entry';$('controls').hidden=!active;
+ $('camera').hidden=mode!=='live';$('framing').hidden=mode!=='live';camera.hidden=mode!=='live';scene.hidden=!normalDraw();
  $('fx').setAttribute('aria-pressed',String(effects));
  $('controls-live').hidden=mode!=='demo';$('exit').hidden=mode!=='live';
- $('object-panel').hidden=effectMode!=='object'||mode==='entry';
- const sourceName=objectStill()?(stillIsLocal?'Local image':'Object sample'):mode==='demo'?'Illustrated sample':'Field study';
- $('deck-detail').textContent=mode==='live'?'Camera stays on this device':sourceName;
- setStatus(mode==='live'?'Live camera':sourceName,mode==='live');
+ $('object-panel').hidden=effectMode!=='object'||!active;
+ $('trace-panel').hidden=effectMode!=='baby'||!active;
+ const sourceName=objectStill()?(stillIsLocal?'Local image':'Object sample'):'Illustrated sample';
+ setStatus(mode==='demo'?sourceName:'',mode==='live');
  resize();
 }
 function resize(){
@@ -316,14 +318,16 @@ function waitForCameraFrame(){
  });
 }
 async function requestCamera(next,switching=false){
- if(mode==='demo'){clearStill();mode='entry';closeControls();screen();}
+ if(mode==='demo'){clearStill();closeControls();}
+ if(!switching){mode='opening';screen();}
  const media=navigator.mediaDevices;
  if(cameraPolicyBlocked()||!window.isSecureContext||!media?.getUserMedia){
-  $('entry-error').textContent=window.top!==window.self?'This preview cannot use your camera. Open the AR Particulate page directly rather than inside an embedded preview.':'This window cannot use a camera. Open this page directly over HTTPS in Chrome or Edge, or use localhost for a local preview.';
+  if(!switching){mode='entry';screen();}
+  $('entry-error').textContent=window.top!==window.self?'This preview cannot use your camera. Open the portfolio directly rather than inside an embedded preview.':'This window cannot use a camera. Open the portfolio over HTTPS in Chrome or Edge, or use localhost for a local preview.';
   return false;
  }
  const prior=facing,token=++cancelToken;starting=true;
- $('entry-error').textContent=switching?'':'Allow your browser to use the camera when prompted.';
+ $('entry-error').textContent='';
  $('start').textContent='Cancel camera request';$('start').disabled=false;$('camera').disabled=true;
  cancelCapture();
  try{
@@ -434,11 +438,10 @@ function liveEffects(now,t,str){
   E.globalAlpha=opacity;E.fillStyle=palette[p.color];E.fillRect(x-p.size*.5,y-p.size*.39,p.size,p.size*.78);
  }
 }
-// Object Glitch runs the bundled models. The other modes use measured 2D features only.
-let effectMode='object',focus=null,lensZoom=2,lensFilter='normal',lastAnalysis=0;
+// Object Glitch runs the bundled models; Baby Tracing measures 2D image features.
+let effectMode='object',lastAnalysis=0;
 const traceRenderer=createTraceRenderer();
 const objectMode=createObjectMode({panel:$('object-panel'),frame,reduced,invalidate:()=>render(performance.now(),true)});
-const modeCopy={object:'Point the camera at a cup, bottle or book. Tap a detected object to refine its mask.',baby:'Fine edge frames, red feature crosshairs and measured coordinates. Image tracking, not object recognition.',focus:'Tap a visible edge to select a feature. Its magnified lens follows that point; adjust zoom and filter.'};
 function syncPipelines(){
  const active=effects&&strength>0&&dialog.open&&!document.hidden;
  if(effectMode==='object'){
@@ -452,21 +455,20 @@ function syncPipelines(){
  }
 }
 function setEffectMode(next,loadSample=true){
- if(!Object.hasOwn(modeCopy,next))return;
+ if(next!=='object'&&next!=='baby')return;
  const changed=effectMode!==next;
- if(changed){objectMode.stop();stopEdge();focus=null;lastAnalysis=0;traceRenderer.reset();}
+ if(changed){objectMode.stop();stopEdge();lastAnalysis=0;traceRenderer.reset();}
  effectMode=next;frame.dataset.effect=next;
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.arMode===next)));
- $('focus-panel').hidden=next!=='focus';$('trace-panel').hidden=next!=='baby';$('mode-help').textContent=modeCopy[next];
  if(mode==='demo'&&next==='object'&&!stillImage&&loadSample){showObjectStill();return;}
- screen();syncPipelines();if(mode!=='entry')render(performance.now(),true);
+ screen();syncPipelines();if(mode==='live'||mode==='demo')render(performance.now(),true);
 }
 function measuredFeatures(now){
  if(mode==='demo')return demoAnchors.map((p,i)=>({...p,id:i+1,x:p.x,y:p.y,u:p.x,v:p.y,stability:1,last:now,born:now-1000,release:-1}));
  if(now-lastAnalysis>450)return [];
  return [...tracks.values()].filter(p=>p.release<0&&now-p.last<320&&p.stability>=.35);
 }
-function drawBaby(now,t,str){
+function drawBaby(now,str){
  const live=mode==='live',features=measuredFeatures(now),paths=live?(now-lastAnalysis<400?contours:[]):demoCurves;
  const layout=traceRenderer.draw(E,features,paths,project,W,H,live?camera.videoWidth:MW,live?camera.videoHeight:MH,D,str,{
   labels:$('trace-labels').checked,wires:$('trace-wires').checked,edges:$('trace-edges').checked,detail:$('trace-detail').value
@@ -474,58 +476,24 @@ function drawBaby(now,t,str){
  frame.dataset.featureCount=String(layout.markers.length);frame.dataset.contourCount=String(paths.length);
  frame.dataset.regionCount=String(layout.patches.length);frame.dataset.labelCount=String(layout.labels.length);
 }
-function selectFeature(event){
- if(!['live','demo'].includes(mode)||event.target.closest('button,input,select,summary,label,aside,.controls,.focus-panel,.trace-panel,.launch,.ar-camera-header'))return;
+function selectObject(event){
+ if(effectMode!=='object'||!['live','demo'].includes(mode)||event.target.closest('button,input,select,summary,label,aside,.controls,.trace-panel,.launch,.ar-camera-header'))return;
  const r=frame.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;
- if(effectMode==='object'){
-  const v=sourceRect(),u=(x-v.x)/v.sw;
-  objectMode.pick(mirrored&&mode==='live'?1-u:u,(y-v.y)/v.sh);
-  return;
- }
- if(effectMode!=='focus')return;
- let nearest=null,d=110;
- for(const p of measuredFeatures(performance.now())){const q=project(p.x,p.y),dist=Math.hypot(q[0]-x,q[1]-y);if(dist<d){d=dist;nearest=p;}}
- if(!nearest){$('focus-status').textContent='No tracked edge nearby. Tap a clearer edge.';return;}
- focus={id:nearest.id,x:nearest.x,y:nearest.y,last:performance.now()};$('focus-status').textContent=`Feature F${nearest.id} selected.`;render(performance.now(),true);
+ const v=sourceRect(),u=(x-v.x)/v.sw;
+ objectMode.pick(mirrored&&mode==='live'?1-u:u,(y-v.y)/v.sh);
 }
-function drawFocus(now,t,str){
- const all=measuredFeatures(now);
- E.strokeStyle='#b2fae3';E.globalAlpha=str*.35;E.lineWidth=.8;
- for(const a of all.slice(0,20)){const [x,y]=project(a.x,a.y);E.strokeRect(x-6,y-6,12,12);}
- if(!focus)return;
- const target=all.find(p=>p.id===focus.id);
- if(target){focus.x=target.x;focus.y=target.y;focus.last=now;$('focus-status').textContent=`Following feature F${focus.id}.`;}
- if(now-focus.last>450){focus=null;$('focus-status').textContent='Feature lost. Select another visible edge.';return;}
- const [cx,cy]=project(focus.x,focus.y),size=clamp(Math.min(W,H)*.25,95,175),left=clamp(cx-size*.5,8,W-size-8),top=clamp(cy-size*.5,145,Math.max(145,H-size-85));
- const source=mode==='live'?camera:demoArt,iw=mode==='live'?camera.videoWidth:MW,ih=mode==='live'?camera.videoHeight:MH;
- const rr=sourceRect(),sw=size/rr.sw*iw/lensZoom,sh=size/rr.sh*ih/lensZoom,sx=clamp(focus.x*iw-sw*.5,0,Math.max(0,iw-sw)),sy=clamp(focus.y*ih-sh*.5,0,Math.max(0,ih-sh));
- E.save();E.beginPath();E.rect(left,top,size,size);E.clip();E.globalAlpha=1;
- E.filter=({normal:'none',mono:'grayscale(1) contrast(1.25)',invert:'invert(1)',thermal:'saturate(3) hue-rotate(155deg) contrast(1.2)',edge:'grayscale(1) contrast(2.8) brightness(.7)'})[lensFilter];
- if(mirrored&&mode==='live'){E.translate(left*2+size,0);E.scale(-1,1);}
- E.drawImage(source,sx,sy,sw,sh,left,top,size,size);E.restore();
- E.globalAlpha=clamp(str);E.strokeStyle='#a3ffdf';E.lineWidth=1.5;E.strokeRect(left,top,size,size);
- E.font='10px ui-monospace,monospace';E.fillStyle='#a3ffdf';E.fillText(`F${focus.id} / ${lensZoom.toFixed(1)}× / ${lensFilter}`,left,top-7);
- // Keep measured edge segments inside the lens rather than inventing a mesh.
- if(lensFilter==='edge'){
-  const paths=mode==='live'?contours:demoCurves;E.save();E.beginPath();E.rect(left,top,size,size);E.clip();E.lineWidth=1;E.strokeStyle='#3fffe5';
-  for(const c of paths){E.beginPath();for(let i=0;i<c.points.length;i++){const [u,v]=c.points[i],px=left+(mirrored&&mode==='live'?1-(u*iw-sx)/sw:(u*iw-sx)/sw)*size,py=top+(v*ih-sy)/sh*size;i?E.lineTo(px,py):E.moveTo(px,py);}E.stroke();}E.restore();
- }
-}
-function drawMode(now,t,str){
+function drawMode(now,str){
  if(effectMode==='object')objectMode.draw(E,now,{rect:sourceRect(),width:W,height:H,mirrored:mirrored&&mode==='live',amount:str});
- else if(effectMode==='baby')drawBaby(now,t,str);else drawFocus(now,t,str);
+ else drawBaby(now,str);
 }
 function bindModes(){
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.addEventListener('click',()=>setEffectMode(b.dataset.arMode)));
- frame.addEventListener('pointerdown',selectFeature);
- for(const id of ['trace-labels','trace-wires','trace-edges','trace-detail'])$(''+id).addEventListener('change',()=>render(performance.now(),true));
- $('zoom').addEventListener('input',e=>{lensZoom=Number(e.target.value);$('zoom-value').textContent=lensZoom.toFixed(1)+'×';render(performance.now(),true);});
- $('filter').addEventListener('change',e=>{lensFilter=e.target.value;render(performance.now(),true);});
- $('clear-focus').addEventListener('click',()=>{focus=null;$('focus-status').textContent='Tap an edge to select a feature.';render(performance.now(),true);});
+ frame.addEventListener('pointerdown',selectObject);
+ for(const id of ['trace-labels','trace-wires','trace-edges','trace-detail'])$(id).addEventListener('change',()=>render(performance.now(),true));
 }
 
 function render(now,force=false){
- if(!W||!H)return;
+ if(!W||!H||mode==='opening')return;
  const titleTime=(now-startClock)/1000+5.7,t=reduced.matches?5.7:titleTime;
  const sceneMs=mode==='entry'?58:38,still=objectStill();
  if(still){
@@ -541,9 +509,9 @@ function render(now,force=false){
  if(!effects||strength<=0)return;
  E.save();
  if(mode==='live'||still){
-  const v=sourceRect();E.beginPath();E.rect(v.x,v.y,v.sw,v.sh);E.clip();drawMode(now,t,strength);
+  const v=sourceRect();E.beginPath();E.rect(v.x,v.y,v.sw,v.sh);E.clip();drawMode(now,strength);
  }
- else if(mode==='demo')drawMode(now,t,strength);else demoEffects(t,strength);
+ else if(mode==='demo')drawMode(now,strength);else demoEffects(t,strength);
  E.restore();
 }
 function tick(now){
@@ -594,7 +562,7 @@ const localRecording=createLocalRecorder({record:$('record'),discard:$('discard-
 bindModes();screen();
 
 function closePanel(){
- stopCamera();clearStill();mode='entry';focus=null;lastAnalysis=0;traceRenderer.reset();
+ stopCamera();clearStill();mode='entry';lastAnalysis=0;traceRenderer.reset();
  if(sceneRaf){cancelAnimationFrame(sceneRaf);sceneRaf=0;}
  closeControls();$('object-details').open=false;report();
  if(dialog.open)dialog.close();document.body.classList.remove('ar-open');screen();
@@ -603,7 +571,8 @@ function closePanel(){
 }
 function open(){
  if(dialog.open)return;
- dialog.showModal();document.body.classList.add('ar-open');mode='entry';
+ mode='opening';
+ dialog.showModal();document.body.classList.add('ar-open');
  setEffectMode('object',false);
  requestCamera('environment'); // One click requests native browser permission on this page.
  sceneRaf=requestAnimationFrame(tick);

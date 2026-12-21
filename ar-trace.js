@@ -71,7 +71,7 @@ export function createTraceRenderer(){
   for(const p of layout.markers){const [x,y]=p.xy;ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);ctx.stroke();}
   let labels=[];
   if(options.labels!==false){ctx.font=`${width<650?9:10}px ui-monospace,monospace`;labels=labelLayout(layout.markers,width,height,text=>ctx.measureText(text).width,sw,sh);
-   for(const p of labels){ctx.fillStyle='#06141d';ctx.globalAlpha=amount*.82;ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#f4f0d4';ctx.globalAlpha=Math.min(1,amount*1.2);ctx.fillText(p.text,p.x+5,p.y+11);ctx.strokeStyle='#d6dac6';ctx.lineWidth=.6;ctx.globalAlpha=amount*.45;ctx.beginPath();ctx.moveTo(...p.anchor);ctx.lineTo(clip(p.anchor[0],p.x,p.x+p.w),clip(p.anchor[1],p.y,p.y+p.h));ctx.stroke();}
+   for(const p of labels){ctx.fillStyle='#f0f5e6';ctx.globalAlpha=Math.min(1,amount*1.2);ctx.fillText(p.text,p.x+5,p.y+11);ctx.strokeStyle='#f0f5e6';ctx.lineWidth=.6;ctx.globalAlpha=amount*.45;ctx.beginPath();ctx.moveTo(...p.anchor);ctx.lineTo(clip(p.anchor[0],p.x,p.x+p.w),clip(p.anchor[1],p.y,p.y+p.h));ctx.stroke();}
   }
   ctx.restore();return {...layout,labels};
  }
