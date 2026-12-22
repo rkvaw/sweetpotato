@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=28';
+import {createObjectMode} from './ar-object/object-mode.js?v=29';
 import {createFaceFollow} from './ar-object/face-follow.js?v=28';
 import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=28';
 import {createPerfReadout} from './ar-object/perf-readout.js?v=28';
@@ -519,19 +519,12 @@ function drawBaby(now,str){
  frame.dataset.featureCount=String(layout.markers.length);frame.dataset.contourCount=String(paths.length);
  frame.dataset.regionCount=String(layout.patches.length);frame.dataset.labelCount=String(layout.labels.length);
 }
-function selectObject(event){
- if(effectMode!=='object'||!['live','demo'].includes(mode)||event.target.closest('button,input,select,summary,label,aside,.controls,.trace-panel,.launch,.ar-camera-header'))return;
- const r=frame.getBoundingClientRect(),x=event.clientX-r.left,y=event.clientY-r.top;
- const v=sourceRect(),u=(x-v.x)/v.sw;
- objectMode.pick(mirrored&&mode==='live'?1-u:u,(y-v.y)/v.sh);
-}
 function drawMode(now,str){
  if(effectMode==='object')objectMode.draw(E,now,{rect:sourceRect(),width:W,height:H,mirrored:mirrored&&mode==='live',amount:str});
  else drawBaby(now,str);
 }
 function bindModes(){
  dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.addEventListener('click',()=>setEffectMode(b.dataset.arMode)));
- frame.addEventListener('pointerdown',selectObject);
  for(const id of ['trace-labels','trace-wires','trace-edges','trace-detail'])$(id).addEventListener('change',()=>render(performance.now(),true));
 }
 

@@ -1,6 +1,6 @@
 // Single detector target. Never pretend a bounding box is an object segmentation mask.
 import {cleanBox,inside,iou} from './overlay.js?v=5';
-import {createStripCompositor} from './strip-compositor.js?v=28';
+import {createStripCompositor} from './strip-compositor.js?v=29';
 export function validObjectMask(mask,target,time,staticImage=false){
  return mask&&target&&mask.targetId===target.id&&Number.isFinite(mask.time)&&Number.isFinite(time)&&time>=mask.time&&(staticImage||time-mask.time<850)&&iou(mask.box,target.box)>.78?mask:null;
 }
@@ -73,7 +73,8 @@ export function cropMask(mask,box,width,height){
  if(!mask||!Number.isInteger(mask.width)||!Number.isInteger(mask.height)||mask.width<1||mask.height<1||mask.pixels?.length!==mask.width*mask.height)throw Error('Invalid source mask');
  const out=new Uint8Array(width*height);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  const u=box.x+(x+.5)/width*box.w,v=box.y+(y+.5)/height*box.h;
+  const u=box.x+(x+.5)/width*box.w-(mask.dx||0),v=box.y+(y+.5)/height*box.h-(mask.dy||0);
+  if(u<0||v<0||u>=1||v>=1)continue;
   const mx=bound(Math.floor(u*mask.width),0,mask.width-1),my=bound(Math.floor(v*mask.height),0,mask.height-1);
   out[y*width+x]=mask.pixels[my*mask.width+mx];
  }

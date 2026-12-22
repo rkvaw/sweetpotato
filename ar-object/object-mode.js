@@ -1,8 +1,9 @@
 // Local Object Glitch controller. Workers only receive downscaled ImageBitmaps;
 // camera permission, source swapping and exports are owned by the portfolio dialog.
-import {inside, iou} from './overlay.js?v=5';
+import {iou} from './overlay.js?v=5';
 import {ConfirmedObjects,TRACK_TTL_MS} from './confirmed-objects.js?v=25';
-import {MainTarget, createObjectGlitch, validObjectMask} from './glitch.js?v=28';
+import {createObjectGlitch, validObjectMask} from './glitch.js?v=29';
+import {createMotionSampler,followMotion,seedMotion} from './mask-motion.js?v=29';
 import {DESKTOP_PREVIEW} from './preview-budget.js?v=28';
 import {createFrameSampler} from './frame-sampler.js?v=28';
 
@@ -13,62 +14,94 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function createObjectMode({panel, frame, reduced, invalidate, getProfile=()=>DESKTOP_PREVIEW}) {
   const $ = id => panel.querySelector(`#ar-object-${id}`);
-  const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords'), tapMode=$('tap-only');
-  const tracker = new ConfirmedObjects(), selection = new MainTarget(), glitch = createObjectGlitch(), sampler = createFrameSampler();
-  let input = null, still = false, paused = false, generation = 0, selectionVersion = 0, tapTarget=null, tapSerial=0;
-  let detector = null, segmenter = null, busy = null, objectMask = null, relativePoint = null;
+  const select = $('target'), enabled = $('glitch'), strength = $('strength'), coords = $('coords');
+  const tracker = new ConfirmedObjects(), glitch = createObjectGlitch(), sampler = createFrameSampler(), motionSampler=createMotionSampler();
+  let input = null, still = false, paused = false, generation = 0, selectionVersion = 0;
+  let detector = null, segmenter = null, busy = null, objectMask = null;
+  let candidate=null,manualId=null,blocked=[],locked=null,motion=null,lastMotion=-Infinity,motionFrame=-1,confirmedAt=-Infinity;
   let detectionDone = false, lastDetection = -Infinity, lastMask = -Infinity, lastFrame = -1;
   let maskAttempted = false, maskRejected = false, maskAttempts = 0, firstMaskReady = false, detectBurst = 0;
   let lastUI = -Infinity, optionsKey = '', paintFailed = false, lastJob = '', latency = {detect:0,mask:0}, captureMisses={detect:0,mask:0};
 
   const dimensions = () => still ? [input?.naturalWidth, input?.naturalHeight] : [input?.videoWidth, input?.videoHeight];
   const wantsGlitch = () => enabled.checked && Number(strength.value) > 0 && !reduced.matches;
-  const objectsAt = now => tapMode.checked ? [] : tracker.visible(still ? lastDetection : now);
-  const targetAt = now => tapMode.checked ? tapTarget : selection.choose(objectsAt(now), still ? lastDetection : now);
-  const cameraStats = () => ({detector:tapMode.checked?'off (tap-only)':detector?.state||'idle', mask:segmenter?.state||'idle',
+  const objectsAt = now => tracker.visible(still ? lastDetection : now).filter(p=>p.label!=='person');
+  const cameraStats = () => ({detector:detector?.state||'idle', mask:segmenter?.state||'idle',
     detectMs:Math.round(latency.detect),maskMs:Math.round(latency.mask),sampling:captureMisses.detect+captureMisses.mask});
+  const targetAt = now => locked && now-confirmedAt<180 ? locked : candidate;
+
+  function nextCandidate(now){
+    if(locked)return;
+    const list=objectsAt(now);
+    blocked=blocked.filter(p=>now<p.until);
+    const banned=p=>blocked.some(q=>iou(q.box,p.box)>.32);
+    const choice=manualId!==null?list.find(p=>p.id===manualId&&!banned(p)):
+      list.find(p=>p.id===candidate?.id&&p.auto&&objectArea(p)<.7&&!banned(p))||
+      list.filter(p=>p.auto&&objectArea(p)<.7&&!banned(p)).sort((a,b)=>rank(b)-rank(a))[0];
+    if(choice?.id!==candidate?.id)invalidateMask();
+    candidate=choice?{...choice,box:{...choice.box}}:null;
+  }
+  function rank(p){
+    const b=p.box;
+    return p.score+.19*Math.min(1,Math.sqrt(objectArea(p))*2.2)-.22*Math.hypot(b.x+b.w/2-.5,b.y+b.h/2-.5);
+  }
+  function blockTarget(target, now){
+    if(target){blocked.push({box:target.box,until:now+1450});if(blocked.length>8)blocked.shift();}
+    invalidateMask();candidate=null;nextCandidate(now);if(still&&!candidate)detectionDone=true;
+  }
+  function sampleMotion(now,w,h){
+    if(!locked||!motion||input.currentTime===motionFrame||now-lastMotion<(getProfile().name==='phone-light'?110:67))return;
+    motionFrame=input.currentTime;lastMotion=now;
+    const shift=followMotion(motion,motionSampler.sample(input,w,h));
+    if(shift){
+      locked={...locked,box:{...motion.box,x:motion.box.x+shift.x,y:motion.box.y+shift.y}};
+      confirmedAt=now; objectMask.dx=shift.x;objectMask.dy=shift.y;
+      frame.dataset.objectDx=String(shift.x);
+    }else if(now-confirmedAt>=135){invalidateMask();candidate=null;nextCandidate(now);}
+  }
   const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
   function currentMask(target, now) {
-    return validObjectMask(objectMask, target, now, still);
+    if(locked&&target===locked&&objectMask&&now-confirmedAt<135&&now-objectMask.time<2200)return objectMask;
+    return locked?null:validObjectMask(objectMask,target,now,still);
   }
   function refresh(now = performance.now(), force = false) {
     if (!force && now - lastUI < 150) return;
     lastUI = now;
     const objects = objectsAt(now), target = targetAt(now), mask = currentMask(target, now);
     const options = objects.map(p => [String(p.id), `${p.label} · #${p.id}`]);
-    if (selection.manual && !objects.some(p => p.id === selection.id)) options.push([String(selection.id), 'Selected object lost']);
+    if (locked&&!objects.some(p=>p.id===locked.id)) options.push([String(locked.id),`${locked.label} · #${locked.id}`]);
+    if (manualId!==null&&!options.some(([id])=>id===String(manualId))) options.push([String(manualId),'Selected object lost']);
     const key = JSON.stringify(options);
     if (key !== optionsKey) {
-      select.replaceChildren(new Option('Auto · prefer objects', 'auto'), ...options.map(([id, text]) => new Option(text, id)));
+      select.replaceChildren(new Option('Auto · objects only', 'auto'), ...options.map(([id, text]) => new Option(text, id)));
       optionsKey = key;
     }
-    const chosen = selection.manual ? String(selection.id) : 'auto';
+    const chosen = manualId!==null ? String(manualId) : 'auto';
     if (select.value !== chosen) select.value = chosen;
     select.disabled = !input || !options.length;
-    $('auto').disabled=tapMode.checked;
-    frame.dataset.objectDetector = tapMode.checked?'tap-only':detector?.state || 'idle';
-    frame.dataset.objectCount = String(objects.length);
+    frame.dataset.objectDetector = detector?.state || 'idle';
+    frame.dataset.objectTracking = locked?'locked':'searching';
+    frame.dataset.objectDx=String(locked ? objectMask?.dx||0 : 0);
+    frame.dataset.objectCount = String(objects.length+(locked&&!objects.some(p=>p.id===locked.id)?1:0));
     frame.dataset.objectTarget = target ? String(target.id) : '';
     frame.dataset.objectMask = String(Boolean(mask));
     const [w, h] = dimensions();
     const box = target?.box;
-    const objectText=target&&(tapMode.checked?'Tap mask':`${target.label} · ${Math.round(target.score * 100)}% · #${target.id}`);
+    const objectText=target&&`${target.label} · ${Math.round(target.score * 100)}% · #${target.id}`;
     setText($('readout'), target ? `${objectText}${coords.checked ? ` · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : ''}` : '');
     let text;
     if (paused) text = 'Effects paused.';
     else if (!input) text = 'Enable the camera or choose a sample or image.';
-    else if (tapMode.checked&&segmenter?.state==='failed') text = 'Object mask unavailable in this browser.';
-    else if (tapMode.checked&&!target) text = 'Tap inside an object. Keep it near the tap.';
-    else if (!tapMode.checked&&detector?.state === 'failed') text = 'Object detector unavailable. Try Tap-only under Object controls.';
-    else if (!tapMode.checked&&(detector?.state !== 'ready' || !detectionDone)) text = 'Loading local object detection…';
-    else if (!target) text = selection.manual ? 'Selected object lost. Choose Auto target to continue.' : '';
+    else if (detector?.state === 'failed') text = 'Object detector unavailable. Baby Tracing still works.';
+    else if (detector?.state !== 'ready' || !detectionDone) text = 'Loading local object detection…';
+    else if (!target) text = manualId!==null ? 'Selected object lost. Return to Auto to search.' : '';
     else if (objectArea(target) >= .7) text = 'Target fills the view. Move back to use the effect.';
     else if (reduced.matches) text = 'Object detected · glitch off for reduced motion.';
     else if (!wantsGlitch()) text = 'Object detected · glitch off.';
     else if (paintFailed || segmenter?.state === 'failed') text = 'Object mask unavailable. No rectangle fallback.';
     else if (mask) text = 'Object mask active.';
-    else if (maskRejected) text = 'No reliable mask. Tap inside the object to refine it.';
+    else if (maskRejected) text = 'Looking for a clearer outline…';
     else text = 'Estimating object mask…';
     setText($('status'), text);
   }
@@ -76,6 +109,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   function invalidateMask() {
     selectionVersion++;
     objectMask = null; maskAttempted = false; maskRejected = false; maskAttempts = 0; firstMaskReady = false;
+    locked=motion=null;confirmedAt=-Infinity;motionFrame=-1;lastMotion=-Infinity;
     lastMask = -Infinity; paintFailed = false; glitch.reset();
   }
   function release(worker) {
@@ -89,7 +123,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
     release(detector); release(segmenter); clearTimeout(busy?.timer);sampler.clear();
     detector = segmenter = null; busy = null;
     frame.dataset.objectGlitch = 'false';
-    tracker.clear(); selection.clear(); relativePoint = null; tapTarget=null;
+    tracker.clear();candidate=null;manualId=null;blocked=[];motionSampler.reset();
     invalidateMask(); detectionDone = false; detectBurst = 0; lastJob = ''; latency = {detect:0,mask:0};captureMisses={detect:0,mask:0};
     lastDetection = lastFrame = -Infinity;
     refresh(performance.now(), true);
@@ -117,24 +151,31 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
       latency[job.kind] = latency[job.kind] ? latency[job.kind]*.65+elapsed*.35 : elapsed;
       if (data.type === 'detections' && job.kind === 'detect') {
         if (still || elapsed < TRACK_TTL_MS) {
-          const previous = selection.id;
-          tracker.update(data.detections, job.time, {still});
+          tracker.update(data.detections.filter(p=>p.label!=='person'), job.time, {still});
           detectionDone = true;
-          if (targetAt(now)?.id !== previous) { relativePoint = selection.manual ? relativePoint : null; invalidateMask(); }
+          nextCandidate(now);
         }
       } else if (job.kind === 'mask' && job.version === selectionVersion) {
         const target = targetAt(now), pixels = data.pixels instanceof ArrayBuffer ? new Uint8Array(data.pixels) : null;
-        const same = target?.id === job.id && iou(job.box, target.box) > .78 && (still || now - job.time < 850);
+        const same = target?.id === job.id && iou(job.box, target.box) > (locked?.id===job.id ? .50 : .67) && (still || now - job.time < 850);
         if (data.type === 'mask' && data.targetId === job.id && same && pixels?.length === data.width * data.height && data.coverage > .001 && data.coverage < .9) {
-          objectMask = {targetId: job.id, width: data.width, height: data.height, pixels, box: job.box, time: job.time};
-          reveal = !firstMaskReady;
-          firstMaskReady = true;
-          maskRejected = false;
+          const nextMask={targetId:job.id,width:data.width,height:data.height,pixels,box:job.box,time:job.time};
+          const seed=seedMotion(job.reference,nextMask,job.box);
+          const shift=seed&&followMotion(seed,motionSampler.sample(input,...dimensions()));
+          if(seed&&!shift){
+            if(!currentMask(target,now))maskRejected=true;
+          }else{
+            if(shift){
+              motion=seed;locked={...target,box:{...job.box,x:job.box.x+shift.x,y:job.box.y+shift.y}};
+              confirmedAt=now;lastMotion=now;motionFrame=input.currentTime;
+              nextMask.dx=shift.x;nextMask.dy=shift.y;
+            }else{locked=motion=null;}
+            objectMask=nextMask;reveal=!firstMaskReady;firstMaskReady=true;maskRejected=false;
+          }
         } else if (data.type === 'error' || same) {
-          // Keep only a still-fresh mask for this same target through a missed refresh.
-          // A lost/moved target or expired mask is immediately ineligible to draw.
           if (!currentMask(target, now)) { objectMask = null; maskRejected = true; }
         }
+        if(maskRejected&&!locked&&maskAttempts>=FIRST_MASK_POINTS.length)blockTarget(target,now);
       }
     }
     refresh(performance.now(), true); invalidate(reveal);
@@ -155,7 +196,6 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   }
   function prime() {
     if(document.hidden)return;
-    if(tapMode.checked){if(!segmenter&&wantsGlitch())workerFor('mask');return;}
     if(detector)return;
     workerFor('detect');
     // A phone warms the mask graph as soon as detection is ready, avoiding two
@@ -180,6 +220,7 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
       if (busy !== job || generation !== job.generation) return;
       captureMisses[job.kind]=0;
       if (job.kind === 'mask' && (job.version !== selectionVersion || !wantsGlitch())) { busy = null; return; }
+      if(job.kind==='mask'&&!still&&bitmap.width&&bitmap.height)job.reference=motionSampler.sample(bitmap,w,h);
       submitting=true;job.timer = setTimeout(() => fail(job.worker), 10000);
       const request = job.kind === 'detect' ? {type: 'detect', timestamp: job.time, allowProbe:job.allowProbe} : {type: 'segment', targetId: job.id, box: job.box, point: job.point};
       job.worker.instance.postMessage({...request, bitmap, generation: job.generation}, [bitmap]);
@@ -193,29 +234,34 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   }
   function tick(now) {
     if (!input || document.hidden) return;
+    if(!still&&input.readyState<2)return;
+    const [w,h]=dimensions();if(!w||!h)return;
+    if(!still)sampleMotion(now,w,h);
+    if(!locked&&candidate&&!still&&now-candidate.last>850&&!busy){candidate=null;invalidateMask();nextCandidate(now);}
     refresh(now);
-    if (busy || (!tapMode.checked&&detector?.state!=='ready') || !still && (input.readyState < 2 || input.currentTime === lastFrame)) return;
-    const [w, h] = dimensions(); if (!w || !h) return;
-    const target = targetAt(now);
+    if(busy||detector?.state!=='ready'||!still&&input.currentTime===lastFrame)return;
+    const target=targetAt(now);
     const maskable = target && objectArea(target) < .7 && wantsGlitch() && !paintFailed;
     if (maskable && !segmenter) workerFor('mask');
     const p=getProfile(), phoneLive=p.name!=='desktop'&&!still, light=p.name==='phone-light';
-    const acquiring=phoneLive&&!target&&!selection.manual&&detectBurst<3;
+    const acquiring=phoneLive&&!target&&manualId===null&&detectBurst<3;
     const firstPhoneMask=phoneLive&&!firstMaskReady;
-    const quickRetry=firstPhoneMask&&maskRejected&&!relativePoint&&maskAttempts<FIRST_MASK_POINTS.length;
+    const quickRetry=!still&&!firstMaskReady&&maskRejected&&maskAttempts<FIRST_MASK_POINTS.length;
     // Short, bounded acquisition burst. Keep the user's normal adaptive budget
     // once a target exists, and never queue multiple jobs on a slow phone.
     const detectEvery = acquiring ? Math.max(light?165:120,Math.min(375,latency.detect*1.25)) : Math.max(p.detectMs, Math.min(375, latency.detect * 1.7));
     const maskEvery = quickRetry ? Math.max(light?185:130,Math.min(520,latency.mask*1.25)) : Math.max(p.maskMs, Math.min(520, latency.mask * 1.65));
-    const detectDue = !tapMode.checked&&(still ? !detectionDone : now - lastDetection >= detectEvery);
-    const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted : now - lastMask >= maskEvery);
+    const detectDue = !locked&&(still ? !detectionDone : now - lastDetection >= detectEvery);
+    const refreshMaskEvery=locked?Math.max(getProfile().name==='phone-light'?1100:850,Math.min(1600,latency.mask*2.6)):maskEvery;
+    const maskDue = maskable && segmenter?.state === 'ready' && (still ? !maskAttempted||maskRejected&&maskAttempts<FIRST_MASK_POINTS.length : now - lastMask >= refreshMaskEvery);
     if (!detectDue && !maskDue) return;
     const kind = maskDue && (!detectDue || !Number.isFinite(lastMask) || quickRetry || lastJob === 'detect') ? 'mask' : 'detect';
     const job = {kind, worker: kind === 'detect' ? detector : segmenter, time: now, generation, timer: 0,
       edge: still ? 640 : kind === 'detect' ? p.detectEdge : firstPhoneMask ? Math.min(320,p.maskEdge) : p.maskEdge};
     if (kind === 'mask') {
-      const box = {...(target.observed || target.box)};
-      const prompt = relativePoint || (firstPhoneMask ? FIRST_MASK_POINTS[maskAttempts] : null);
+      const box = {...(locked ? target.box : target.observed || target.box)};
+      const anchor=motion?.anchors[0];
+      const prompt=anchor?{x:clamp((anchor.x/motion.width-motion.box.x)/box.w,.04,.96),y:clamp((anchor.y/motion.height-motion.box.y)/box.h,.04,.96)}:FIRST_MASK_POINTS[maskAttempts]||null;
       const point = prompt && {x: clamp(box.x + prompt.x * box.w, 0, .999999), y: clamp(box.y + prompt.y * box.h, 0, .999999)};
       Object.assign(job, {id: target.id, box, point: point || undefined, version: selectionVersion});
       maskAttempts++;maskAttempted = true; lastMask = now;
@@ -237,11 +283,11 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
         mask: objectAreaSafe(target) < .7 ? mask : null, rect: {x: rect.x, y: rect.y, w: rect.sw, h: rect.sh},
         mirrored, width, height, strength: amount * Number(strength.value) / 100, time: now,
         enabled: wantsGlitch(), reduced: reduced.matches, edge:p.glitchEdge, refreshMs:p.glitchMs,
-        fast:!still&&p.name!=='desktop'});
+        fast:!still});
     } catch { paintFailed = true; }
     frame.dataset.objectGlitch = String(Boolean(crop));
     if (!target) return;
-    const box = target.box, text = tapMode.checked?'Tap mask':`${target.label} · ${Math.round(target.score * 100)}%`;
+    const box = target.box, text = `${target.label} · ${Math.round(target.score * 100)}%`;
     const label = coords.checked ? `${text} · ${Math.round(box.x * w)}, ${Math.round(box.y * h)} px` : text;
     const left = rect.x + (mirrored ? 1 - box.x - box.w : box.x) * rect.sw;
     const top = rect.y + box.y * rect.sh;
@@ -256,32 +302,13 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   }
   function objectAreaSafe(target) { return target ? objectArea(target) : 0; }
   function updateSelection() { invalidateMask(); refresh(performance.now(), true); invalidate(); }
-  function pick(x, y) {
-    if (!input || x < 0 || y < 0 || x >= 1 || y >= 1) return;
-    if(tapMode.checked){
-      // The rectangle here is only the segmenter's search region. It is never drawn.
-      const w=.46,h=.50,box={x:clamp(x-w/2,0,1-w),y:clamp(y-h/2,0,1-h),w,h};
-      tapTarget={id:1000000+(++tapSerial),label:'Tap mask',box};
-      relativePoint={x:(x-box.x)/w,y:(y-box.y)/h};
-      updateSelection();return;
-    }
-    const now = performance.now(), objects = objectsAt(now).map(p => ({...p, box: p.observed || p.box}));
-    if (!selection.select([x, y], objects, still ? lastDetection : now)) return;
-    const box = objects.find(p => p.id === selection.id)?.box;
-    if (box && inside([x, y], box)) relativePoint = {x: (x - box.x) / box.w, y: (y - box.y) / box.h};
-    updateSelection();
-  }
-  function auto() { selection.clear(); relativePoint = null;tapTarget=null;updateSelection(); }
-  tapMode.addEventListener('change',()=>{
-    const source=input,wasStill=still;
-    if(!source){refresh(performance.now(),true);return;}
-    stop();start(source,wasStill);invalidate(true);
-  });
-  select.addEventListener('change', () => {
-    if (select.value === 'auto') { auto(); return; }
-    const target = objectsAt(performance.now()).find(p => p.id === Number(select.value));
-    if (!target) return;
-    selection.manual = true; selection.id = target.id; relativePoint = null; updateSelection();
+  function auto(){manualId=null;candidate=null;blocked=[];updateSelection();nextCandidate(performance.now());}
+  select.addEventListener('change',()=>{
+    if(select.value==='auto'){auto();return;}
+    const id=Number(select.value);
+    if(id===locked?.id){manualId=id;refresh(performance.now(),true);return;}
+    if(!objectsAt(performance.now()).some(p=>p.id===id))return;
+    manualId=id;candidate=null;blocked=[];updateSelection();nextCandidate(performance.now());refresh(performance.now(),true);
   });
   $('auto').addEventListener('click', auto);
   enabled.addEventListener('change', updateSelection);
@@ -294,5 +321,5 @@ export function createObjectMode({panel, frame, reduced, invalidate, getProfile=
   });
   coords.addEventListener('change', () => { refresh(performance.now(), true); invalidate(); });
   reduced.addEventListener('change', updateSelection);
-  return {prime, start, stop, tick, draw, pick, cameraStats};
+  return {prime, start, stop, tick, draw, cameraStats};
 }

@@ -6,8 +6,8 @@ const PHONE=process.argv.includes('--phone');
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 assert.match(html, /script-src 'self' 'wasm-unsafe-eval'/);
-assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=28"/);
-assert.match(html, /id="site-version">v0\.0\.28</);
+assert.match(html, /<script type="module" src="\.\/ar-loader\.js\?v=29"/);
+assert.match(html, /id="site-version">v0\.0\.29</);
 assert.doesNotMatch(html, /<iframe\b|focus lens|mode-help|ar-deck-detail|01 \/ Object Glitch|02 \/ Baby Tracing/i);
 const flush = async () => {for (let i = 0; i < 8; i++) await Promise.resolve();};
 let now = 100, nextRaf = 0, frameId = 0, opened = 0, requests = [], rafs = new Map();
@@ -107,7 +107,7 @@ assert.equal(last(findWorker('mask')).message.type,'init');say('inline opening, 
 const detect=last(detector);assert.equal(detect.message.type,'detect');assert.equal(detect.message.bitmap.source,camera);assert.deepEqual(detect.transfer,[detect.message.bitmap]);assert.equal(detect.message.bitmap.opts.resizeWidth,PHONE?480:576);
 await advance(75);assert.equal(last(detector),detect);
 detector.emit({type:'detections',generation:detect.message.generation,detections:targets});
-assert.equal(view.dataset.objectCount,'3');assert.match(get('ar-object-readout').textContent,/^cup · 86%/);
+assert.equal(view.dataset.objectCount,'2','person is not even in the selection pool');assert.match(get('ar-object-readout').textContent,/^cup · 86%/);
 await advance();const mask=findWorker('mask');assert.equal(last(mask).message.type,'init');mask.emit({type:'ready'});await advance();
 const firstMask=last(mask).message;assert.equal(firstMask.type,'segment');
 select.value=select.options.find(o=>o.text.startsWith('bottle')).value;select.dispatchEvent(new Event('change'));
@@ -117,14 +117,9 @@ const secondMask=last(mask).message;assert.notEqual(secondMask.targetId,firstMas
 if(PHONE)await advance(45);
 assert.equal(view.dataset.objectMask,'true');assert.equal(view.dataset.objectGlitch,'true');say('auto targeting prefers a non-person object, manual choice overrides it, and stale masks are ignored');
 
-const tap=new Event('pointerdown');Object.defineProperties(tap,{clientX:{value:1280*.665},clientY:{value:720*.4}});view.dispatchEvent(tap);
-await advance();const refined=last(mask).message;assert.equal(refined.targetId,secondMask.targetId);assert.ok(Math.abs(refined.point.x-.665)<1e-8);assert.ok(Math.abs(refined.point.y-.4)<1e-8);
-mask.emit({type:'error',generation:refined.generation,targetId:refined.targetId,code:'NO_VALID_MASK'});
-if(PHONE)await advance(45);
-assert.equal(view.dataset.objectGlitch,'false');assert.match(get('ar-object-status').textContent,/No reliable mask/);
 get('ar-object-coords').checked=true;get('ar-object-coords').dispatchEvent(new Event('change'));assert.match(get('ar-object-readout').textContent,/\d+, \d+ px/);
-await advance(800);assert.equal(view.dataset.objectTarget,'');assert.match(get('ar-object-status').textContent,/Selected object lost/);say('a tap maps into source coordinates, a rejected mask never draws a rectangle, and manual targets can go lost');
-
+// A lost manually selected object isn't silently replaced; no camera-view tap is required.
+await advance(950);assert.equal(view.dataset.objectTarget,'');assert.match(get('ar-object-status').textContent,/Selected object lost/);
 clickMode('baby');assert.equal(camera.srcObject,first);assert.equal(requests.length,1);assert.ok(detector.terminated&&mask.terminated);
 clickMode('object');const secondDetector=findWorker('detector');assert.notEqual(secondDetector,detector);assert.equal(camera.srcObject,first);
 assert.equal(findWorker('face'),undefined,'Face Follow is off until selected');
@@ -145,7 +140,14 @@ get('ar-enable').click();requests[2].reject(Object.assign(new Error(),{name:'Not
 get('ar-demo').click();await flush();assert.equal(view.dataset.mode,'demo');assert.match(get('ar-status').textContent,/Object sample/);
 const sampleDetector=findWorker('detector');sampleDetector.emit({type:'ready'});await advance();const sample=last(sampleDetector).message;
 assert.match(sample.bitmap.source.src,/\/ar-object\/assets\/sample\.png$/);assert.equal(sample.bitmap.opts.resizeWidth,640);
-sampleDetector.emit({type:'detections',generation:sample.generation,detections:targets});await advance();const sampleMask=findWorker('mask');sampleMask.emit({type:'ready'});await advance();replyMask(sampleMask,last(sampleMask).message);
+sampleDetector.emit({type:'detections',generation:sample.generation,detections:targets});await advance();const sampleMask=findWorker('mask');sampleMask.emit({type:'ready'});await advance();
+const hardTarget=last(sampleMask).message.targetId;
+for(let i=0;i<3;i++){
+ const attempt=last(sampleMask).message;assert.equal(attempt.targetId,hardTarget);
+ sampleMask.emit({type:'error',generation:attempt.generation,targetId:hardTarget,code:'NO_VALID_MASK'});await advance(55);
+}
+const next=last(sampleMask).message;assert.notEqual(next.targetId,hardTarget);assert.match(get('ar-object-readout').textContent,/^bottle/);
+replyMask(sampleMask,next);
 await advance(1000);assert.equal(view.dataset.objectGlitch,'true');
 reduced.matches=true;reduced.dispatchEvent(new Event('change'));if(PHONE)await advance(140);
 assert.equal(view.dataset.objectGlitch,'false');assert.match(get('ar-object-status').textContent,/reduced motion/);
@@ -189,16 +191,10 @@ if(PHONE){
  assert.notEqual(m2,m3);assert.equal(m3.targetId,m1.targetId);assert.notDeepEqual(m3.point,m2.point);
  replyMask(earlyMask,m3);
  assert.equal(view.dataset.objectMask,'true');assert.equal(view.dataset.objectGlitch,'true','first valid mask paints without waiting for next frame');
- const tapOnly=get('ar-object-tap-only');tapOnly.checked=true;tapOnly.dispatchEvent(new Event('change'));
- assert.ok(earlyDetector.terminated);assert.equal(camera.srcObject.getVideoTracks()[0],quickTrack);
- assert.equal(view.dataset.objectDetector,'tap-only');const lightMask=findWorker('mask');assert.notEqual(lightMask,earlyMask);lightMask.emit({type:'ready'});
- const tapArea=new Event('pointerdown');Object.defineProperties(tapArea,{clientX:{value:1280*.22},clientY:{value:720*.62}});
- view.dispatchEvent(tapArea);await advance(16);
- const tapped=last(lightMask).message;assert.equal(tapped.type,'segment');assert.ok(Math.abs(tapped.point.x-.22)<1e-8&&Math.abs(tapped.point.y-.62)<1e-8);
- replyMask(lightMask,tapped);assert.equal(view.dataset.objectGlitch,'true');
  get('ar-settings').click();get('ar-performance').open=true;for(let i=0;i<60;i++)await advance(16);
- assert.match(get('ar-performance-info').textContent,/Detector off \(tap-only\)/);
- get('ar-close').click();assert.ok(quickTrack.stopped&&earlyMask.terminated&&lightMask.terminated);
- say('permission-time priming reads no frames; fast first paint, tap-only mask and optional diagnostics retain the same stream');
+ assert.match(get('ar-performance-info').textContent,/Detector ready/);
+ assert.ok(!html.includes('ar-object-tap-only'));assert.equal(camera.srcObject.getVideoTracks()[0],quickTrack);
+ get('ar-close').click();assert.ok(quickTrack.stopped&&earlyMask.terminated&&earlyDetector.terminated);
+ say('automatic acquisition uses no taps; performance readout retains the same stream');
 }
 Object.defineProperty(globalThis,'performance',{configurable:true,value:realPerformance});

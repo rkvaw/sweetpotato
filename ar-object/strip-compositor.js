@@ -12,7 +12,8 @@ export function createStripCompositor(makeCanvas=()=>document.createElement('can
     if(!ac||!fc||!oc)throw Error('Canvas2D compositor unavailable');
   }
   function upload(mask){
-    if(lastMask===mask)return hasMask;
+    const key=mask.pixels;
+    if(lastMask===key)return hasMask;
     const {width:w,height:h,pixels}=mask;
     if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||pixels?.length!==w*h||w*h>640*640)return false;
     size(alpha,w,h);
@@ -23,7 +24,7 @@ export function createStripCompositor(makeCanvas=()=>document.createElement('can
       alphaData.data[i*4+3]=yes?255:0;
       if(yes){visible++;sumY+=Math.floor(i/w)+.5;}
     }
-    ac.putImageData(alphaData,0,0);lastMask=mask;
+    ac.putImageData(alphaData,0,0);lastMask=key;
     hasMask=Boolean(visible);meanY=visible?sumY/visible/h:.5;return hasMask;
   }
   function draw({image,sourceWidth,sourceHeight,box,mask,edge,strength,seed}){
@@ -34,7 +35,8 @@ export function createStripCompositor(makeCanvas=()=>document.createElement('can
     const w=Math.max(1,Math.round(sw*k)),h=Math.max(1,Math.round(sh*k));
     if(w<5||h<5)return null;
     size(foreground,w,h);size(output,w,h);
-    const mx=box.x*alpha.width,my=box.y*alpha.height,mw=box.w*alpha.width,mh=box.h*alpha.height;
+    const dx=mask.dx||0,dy=mask.dy||0;
+    const mx=(box.x-dx)*alpha.width,my=(box.y-dy)*alpha.height,mw=box.w*alpha.width,mh=box.h*alpha.height;
     const clipMask=ctx=>{ctx.globalCompositeOperation='destination-in';ctx.imageSmoothingEnabled=false;ctx.drawImage(alpha,mx,my,mw,mh,0,0,w,h);ctx.globalCompositeOperation='source-over';};
     fc.clearRect(0,0,w,h);fc.drawImage(image,box.x*sourceWidth,box.y*sourceHeight,sw,sh,0,0,w,h);
     clipMask(fc); // Don't use any background pixels as the source for a shift.
@@ -43,7 +45,7 @@ export function createStripCompositor(makeCanvas=()=>document.createElement('can
     const r=random(seed),n=4+Math.floor(strength*5),tints=['#a063f4','#428af8'];
     for(let i=0;i<n;i++){
       const bandH=Math.max(1,Math.round(h*(.012+r()*.025)));
-      const y=clamp(Math.round(i===0?(meanY-box.y)/box.h*h:(i-1+r())/(n-1)*h),2,h-bandH-2);
+      const y=clamp(Math.round(i===0?(meanY+dy-box.y)/box.h*h:(i-1+r())/(n-1)*h),2,h-bandH-2);
       const shift=Math.max(1,Math.round((.015+r()*.05)*w*strength))*(i%2?1:-1);
       const sliceX=i%3===0?Math.floor(w*r()*.32):0;
       const sliceW=i%3===0?Math.max(1,Math.floor((w-sliceX)*(.45+r()*.48))):w;
