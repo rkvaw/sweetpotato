@@ -1,4 +1,4 @@
-import {createSignalRenderer,createBurstClock,heldBurst} from './signal-glitch.js?v=32';
+import {createSignalRenderer,createBurstClock,heldBurst} from './signal-glitch.js?v=33';
 import {createSilhouette,drawOutline} from './silhouette.js?v=32';
 import {drawNight} from './night-trace.js?v=31';
 import {createFrameSampler} from './frame-sampler.js?v=28';
@@ -6,7 +6,7 @@ export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
  const $=id=>panel.querySelector(`#ar-object-${id}`),enabled=$('glitch'),strength=$('strength'),style=$('style'),outlined=$('outline');
  const sampler=createFrameSampler(),roles=['face','hand'],signal=createSignalRenderer();
  let silhouette, burstClock=createBurstClock();
- function resetSignal(){startTime=performance.now();burstClock=createBurstClock();silhouette?.reset();frame.dataset.edgeLocked='false';}
+ function resetSignal(){startTime=performance.now();burstClock=createBurstClock();signal.reset();silhouette?.reset();frame.dataset.edgeLocked='false';}
  let input=null,still=false,startTime=0,engines={},activeJob=null,generation=0,serial=0,jobTimer=0,last=-Infinity,lastFrame=-1,average=0,turn=0,lines=[];
  const night=()=>style.value==='night';
  const on=()=>enabled.checked&&Number(strength.value)>0;
