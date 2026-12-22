@@ -1,4 +1,4 @@
-import {createSignalRenderer,createBurstClock,heldBurst} from './signal-glitch.js?v=33';
+import {createSignalRenderer,createBurstClock,heldBurst} from './signal-glitch.js?v=34';
 import {createSilhouette,drawOutline} from './silhouette.js?v=32';
 import {drawNight} from './night-trace.js?v=31';
 import {createFrameSampler} from './frame-sampler.js?v=28';
@@ -89,7 +89,7 @@ export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
   }
   const target=!night()&&outlined.checked&&silhouette?.current(now,still)||null;
   const event=!reduced.matches&&(still&&!night()?heldBurst:burstClock(now-startTime));
-  const burst=event&&signal.draw(ctx,{image:input,sw,sh,rect,mirrored,burst:event,amount:a*(night()?.62:1),width,height,target});
+  const burst=event&&signal.draw(ctx,{image:input,sw,sh,rect,mirrored,burst:event,amount:a*(night()?.62:1)*(event.gain??1),width,height,target});
   if(target)drawOutline(ctx,target,rect,mirrored,a,Boolean(burst));
   frame.dataset.signalBurst=String(Boolean(burst));
   frame.dataset.edgeLocked=String(Boolean(target));

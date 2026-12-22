@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/reference-mode.js?v=33';
+import {createObjectMode} from './ar-object/reference-mode.js?v=34';
 import {createFaceFollow} from './ar-object/face-follow.js?v=28';
 import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=28';
 import {createPerfReadout} from './ar-object/perf-readout.js?v=28';

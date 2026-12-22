@@ -4,10 +4,16 @@ export const QUICK_MS=250;
 const clamp=(value,min=0,max=1)=>Math.max(min,Math.min(max,value));
 function random(seed){let n=seed>>>0;return()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);}
 export function createBurstClock(seed=Math.floor(Math.random()*0xffffffff)){
- const r=random(seed);let start=140+r()*180,serial=0;
+ const r=random(seed);
+ let start=140+r()*180,serial=0,duration=QUICK_MS,gain=1;
  return elapsed=>{
-  if(elapsed>=start+QUICK_MS){start=Math.max(elapsed,start+QUICK_MS)+850+r()*1600;serial++;}
-  return elapsed>=start?{key:serial,progress:(elapsed-start)/QUICK_MS}:null;
+  if(elapsed>=start+duration){
+   // Mostly familiar spacing, with an occasional quick repeat or longer pause.
+   const pace=r(),gap=pace<.19?570+r()*290:pace>.85?2600+r()*650:900+r()*1450;
+   start=Math.max(elapsed,start+duration)+gap;serial++;
+   duration=220+r()*60;gain=.90+r()*.20;
+  }
+  return elapsed>=start?{key:serial,progress:(elapsed-start)/duration,gain}:null;
  };
 }
 export const heldBurst={key:'still',progress:.57};
