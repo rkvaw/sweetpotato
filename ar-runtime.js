@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=29';
+import {createObjectMode} from './ar-object/object-mode.js?v=30';
 import {createFaceFollow} from './ar-object/face-follow.js?v=28';
 import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=28';
 import {createPerfReadout} from './ar-object/perf-readout.js?v=28';
@@ -556,7 +556,7 @@ function readPerformance(now){
  if(!p)return;
  const s=objectMode.cameraStats();
  const worker=(state,ms)=>`${state}${ms?` · ~${ms} ms`:''}`;
- $('performance-info').textContent=`${camera.videoWidth}×${camera.videoHeight} · ${preview.profile().name}\nPreview ${p.video===null?'—':`${p.video} fps`} · UI ${p.ui} fps\nDetector ${worker(s.detector,s.detectMs)}\nMask ${worker(s.mask,s.maskMs)}${s.sampling?'\nFrame conversion retrying':''}`;
+ $('performance-info').textContent=`${camera.videoWidth}×${camera.videoHeight} · ${preview.profile().name}\nPreview ${p.video===null?'—':`${p.video} fps`} · UI ${p.ui} fps\nObject segmentation ${worker(s.detector,s.detectMs)}${s.sampling?'\nFrame conversion retrying':''}`;
 }
 function tick(now){
  if(lastTick){const ratio=clamp(16.7/(now-lastTick),.1,1);fps+=.075*(ratio-fps);}
