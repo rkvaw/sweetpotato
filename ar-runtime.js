@@ -1,7 +1,7 @@
 // User-supplied local webcam renderer, adapted to a native in-page dialog.
 import {createTraceRenderer} from './ar-trace.js?v=24';
 import {createLocalRecorder} from './ar-recorder.js?v=22';
-import {createObjectMode} from './ar-object/object-mode.js?v=30';
+import {createObjectMode} from './ar-object/reference-mode.js?v=31';
 import {createFaceFollow} from './ar-object/face-follow.js?v=28';
 import {cameraOptions,createPreviewBudget,faceMatrix,isPhonePreview,overlayScale} from './ar-object/preview-budget.js?v=28';
 import {createPerfReadout} from './ar-object/perf-readout.js?v=28';
@@ -147,15 +147,28 @@ function screen(){
  resize();
 }
 function resize(){
+ if(!dialog.open)return;
+ const vw=window.visualViewport?.width||window.innerWidth,vh=window.visualViewport?.height||window.innerHeight;
+ if(vw>0&&vh>0){
+  const wpx=`${Math.floor(vw)}px`,hpx=`${Math.floor(vh)}px`;
+  if(dialog.style.width!==wpx)dialog.style.width=wpx;
+  if(dialog.style.height!==hpx)dialog.style.height=hpx;
+ }
+ if(frame.style.width!==dialog.style.width)frame.style.width=dialog.style.width;
+ if(frame.style.height!==dialog.style.height)frame.style.height=dialog.style.height;
  const {width,height}=frame.getBoundingClientRect();
  if(width<1||height<1)return;
- W=width;H=height;D=overlayScale(preview.profile(),devicePixelRatio||1,W,H);
+ const scale=overlayScale(preview.profile(),devicePixelRatio||1,width,height);
+ if(W===width&&H===height&&D===scale)return;
+ W=width;H=height;D=scale;
  frame.dataset.previewTier=preview.profile().name;
  for(const s of [scene,surface]){s.width=Math.round(W*D);s.height=Math.round(H*D);}
  G.setTransform(D,0,0,D,0,0);E.setTransform(D,0,0,D,0,0);
  sizeRect=null;lastScene=0;lastRender=0;
 }
 new ResizeObserver(resize).observe(frame);
+window.addEventListener('resize',resize);
+window.visualViewport?.addEventListener('resize',resize);
 // Trace in camera coordinates so the path stays on the visible curve in both fit modes.
 let contours=[];
 const contourInk=[['#22ffe1','#39caff','#e0fff7'],['#b17bff','#ff58ce','#fff0ff'],['#39caff','#baff48','#f1ffe0'],['#ffc857','#ff58a0','#fff5d6']];
@@ -502,7 +515,7 @@ function setEffectMode(next,loadSample=true){
  const changed=effectMode!==next;
  if(changed){objectMode.stop();stopEdge();lastAnalysis=0;traceRenderer.reset();}
  effectMode=next;frame.dataset.effect=next;
- dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.arMode===next)));
+ syncStyleButtons();
  if(mode==='demo'&&next==='object'&&!stillImage&&loadSample){showObjectStill();return;}
  screen();syncPipelines();if(mode==='live'||mode==='demo')render(performance.now(),true);
 }
@@ -523,8 +536,21 @@ function drawMode(now,str){
  if(effectMode==='object')objectMode.draw(E,now,{rect:sourceRect(),width:W,height:H,mirrored:mirrored&&mode==='live',amount:str});
  else drawBaby(now,str);
 }
+function syncStyleButtons(){
+ const night=$('object-style').value==='night';
+ dialog.querySelector('[data-ar-mode=object]').setAttribute('aria-pressed',String(effectMode==='object'&&!night));
+ dialog.querySelector('[data-ar-mode=baby]').setAttribute('aria-pressed',String(effectMode==='baby'));
+ $('night').setAttribute('aria-pressed',String(effectMode==='object'&&night));
+}
+function selectStyle(value){
+ if($('object-style').value!==value){$('object-style').value=value;$('object-style').dispatchEvent(new Event('change'));}
+ setEffectMode('object');
+}
 function bindModes(){
- dialog.querySelectorAll('[data-ar-mode]').forEach(b=>b.addEventListener('click',()=>setEffectMode(b.dataset.arMode)));
+ dialog.querySelector('[data-ar-mode=object]').addEventListener('click',()=>selectStyle('signal'));
+ dialog.querySelector('[data-ar-mode=baby]').addEventListener('click',()=>setEffectMode('baby'));
+ $('night').addEventListener('click',()=>selectStyle('night'));
+ $('object-style').addEventListener('change',syncStyleButtons);
  for(const id of ['trace-labels','trace-wires','trace-edges','trace-detail'])$(id).addEventListener('change',()=>render(performance.now(),true));
 }
 
@@ -556,7 +582,7 @@ function readPerformance(now){
  if(!p)return;
  const s=objectMode.cameraStats();
  const worker=(state,ms)=>`${state}${ms?` · ~${ms} ms`:''}`;
- $('performance-info').textContent=`${camera.videoWidth}×${camera.videoHeight} · ${preview.profile().name}\nPreview ${p.video===null?'—':`${p.video} fps`} · UI ${p.ui} fps\nObject segmentation ${worker(s.detector,s.detectMs)}${s.sampling?'\nFrame conversion retrying':''}`;
+ $('performance-info').textContent=`${camera.videoWidth}×${camera.videoHeight} · ${preview.profile().name}\nPreview ${p.video===null?'—':`${p.video} fps`} · UI ${p.ui} fps\nTrace pipeline ${worker(s.detector,s.detectMs)}${s.sampling?'\nFrame conversion retrying':''}`;
 }
 function tick(now){
  if(lastTick){const ratio=clamp(16.7/(now-lastTick),.1,1);fps+=.075*(ratio-fps);}
@@ -622,6 +648,7 @@ function open(){
  if(dialog.open)return;
  mode='opening';
  dialog.showModal();document.body.classList.add('ar-open');
+ $('object-style').value='signal';
  setEffectMode('object',false);
  requestCamera('environment'); // One click requests native browser permission on this page.
  sceneRaf=requestAnimationFrame(tick);
