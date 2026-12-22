@@ -1,9 +1,12 @@
-import {drawSignal} from './signal-glitch.js?v=31';
+import {createSignalRenderer,createBurstClock,heldBurst} from './signal-glitch.js?v=32';
+import {createSilhouette,drawOutline} from './silhouette.js?v=32';
 import {drawNight} from './night-trace.js?v=31';
 import {createFrameSampler} from './frame-sampler.js?v=28';
 export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
- const $=id=>panel.querySelector(`#ar-object-${id}`),enabled=$('glitch'),strength=$('strength'),style=$('style');
- const sampler=createFrameSampler(),roles=['face','hand'];
+ const $=id=>panel.querySelector(`#ar-object-${id}`),enabled=$('glitch'),strength=$('strength'),style=$('style'),outlined=$('outline');
+ const sampler=createFrameSampler(),roles=['face','hand'],signal=createSignalRenderer();
+ let silhouette, burstClock=createBurstClock();
+ function resetSignal(){startTime=performance.now();burstClock=createBurstClock();silhouette?.reset();frame.dataset.edgeLocked='false';}
  let input=null,still=false,startTime=0,engines={},activeJob=null,generation=0,serial=0,jobTimer=0,last=-Infinity,lastFrame=-1,average=0,turn=0,lines=[];
  const night=()=>style.value==='night';
  const on=()=>enabled.checked&&Number(strength.value)>0;
@@ -51,9 +54,9 @@ export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
  function ensure(){if(input&&night()&&on()&&!engines.face)load('face');}
  function start(image,isStill=false){
   if(input===image&&still===isStill)return;
-  stopWorkers();input=image;still=isStill;startTime=performance.now();ensure();ui();
+  stopWorkers();input=image;still=isStill;resetSignal();ensure();ui();
  }
- function stop(){stopWorkers();input=null;frame.dataset.signalBurst='false';ui();}
+ function stop(){stopWorkers();input=null;resetSignal();frame.dataset.signalBurst='false';ui();}
  async function capture(job,w,h){
   let bitmap;
   try{
@@ -64,6 +67,9 @@ export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
   }catch{if(activeJob===job)job.e.fail();}finally{bitmap?.close();}
  }
  function tick(now){
+  if(input&&on()&&!night()&&outlined.checked&&!document.hidden&&(still||input.readyState>=2)){
+   silhouette??=createSilhouette();silhouette.update(input,...dims(),now,still);
+  }
   if(!on()||!night()||document.hidden||activeJob)return;
   if(!input||!still&&(input.readyState<2||input.currentTime===lastFrame))return;
   const ready=roles.map(k=>engines[k]).filter(e=>e?.state==='ready'&&(!still||!e.result));if(!ready.length)return;
@@ -81,12 +87,18 @@ export function createObjectMode({panel,frame,reduced,invalidate,getProfile}){
    drawNight(ctx,{rect,width,height,mirrored,amount:a,data,lines,calm:reduced.matches});
    frame.dataset.faceTraced=String(Boolean(data.face.length));frame.dataset.handsTraced=String(data.hands.length);
   }
-  const burst=!reduced.matches&&drawSignal(ctx,{image:input,sw,sh,rect,mirrored,elapsed:now-startTime,amount:a*(night()?.62:1),still:still&&!night(),width,height});
+  const target=!night()&&outlined.checked&&silhouette?.current(now,still)||null;
+  const event=!reduced.matches&&(still&&!night()?heldBurst:burstClock(now-startTime));
+  const burst=event&&signal.draw(ctx,{image:input,sw,sh,rect,mirrored,burst:event,amount:a*(night()?.62:1),width,height,target});
+  if(target)drawOutline(ctx,target,rect,mirrored,a,Boolean(burst));
   frame.dataset.signalBurst=String(Boolean(burst));
+  frame.dataset.edgeLocked=String(Boolean(target));
+  frame.dataset.signalScope=burst?(target?'subject':'frame'):'none';
  }
- style.addEventListener('change',()=>{stopWorkers();startTime=performance.now();ensure();ui();invalidate(true);});
- enabled.addEventListener('change',()=>{if(!on())stopWorkers();else{startTime=performance.now();ensure();}ui();invalidate(true);});
+ style.addEventListener('change',()=>{stopWorkers();resetSignal();ensure();ui();invalidate(true);});
+ enabled.addEventListener('change',()=>{if(!on())stopWorkers();else{resetSignal();ensure();}ui();invalidate(true);});
  strength.addEventListener('input',()=>{const output=$('level');output.textContent=`${strength.value}%`;if(!on())stopWorkers();else ensure();ui();invalidate(true);});
+ outlined.addEventListener('change',()=>{silhouette?.reset();invalidate(true);});
  reduced.addEventListener('change',()=>invalidate(true));
  return {prime(){},start,stop,tick,draw,cameraStats:()=>({detector:night()?state():'not used · signal only',detectMs:Math.round(average),sampling:0})};
 }
