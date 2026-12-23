@@ -30,7 +30,7 @@ try{
  child.stderr.on('data',b=>err=(err+b).slice(-1800));
  const deadline=new Promise((_,no)=>{timer=setTimeout(()=>no(Error('Browser test timed out: '+err+' '+JSON.stringify(calls))),42000);child.once('error',no);});
  const r=await Promise.race([result,deadline]);console.log(JSON.stringify(r));assert.ok(!r.error,r.error);
- assert.equal(r.version,'v0.0.34');assert.ok(r.pixels&&r.calm&&r.returns&&r.closed&&r.locked&&r.localized&&r.localPixels&&r.released);assert.equal(r.requests,1);
+ assert.equal(r.version,'v0.0.37');assert.ok(r.pixels&&r.calm&&r.returns&&r.closed&&r.locked&&r.localized&&r.localPixels&&r.released);assert.equal(r.requests,1);
  if(fixture){assert.ok(r.face&&r.hand&&r.cleared,'real landmark models both respond and release');}
  assert.equal(calls.some(s=>s.endsWith('.onnx')),false);
  if(!fixture)assert.equal(calls.some(s=>s.endsWith('.task')||s.endsWith('.wasm')),false);

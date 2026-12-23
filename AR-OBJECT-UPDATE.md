@@ -1,6 +1,6 @@
 # AR Particulate v0.0.34 — PowerGlitch Quick
 
-Merge the **contents** of `sweetpotato-v34/` into the root of your `petsite` branch. Keep the existing homepage assets, music and scenes, `ar-worker.js`, and `ar-recorder.js`. Replace the included files and merge the full `ar-object/` folder. Refresh after GitHub Pages deploys and look for **v0.0.34** next to “A personal journal.” The ZIP does not modify GitHub or the live site.
+These are the retained AR notes from v0.0.34. For the current v0.0.37 package and deployment steps, see [Portfolio Update](PORTFOLIO-UPDATE.md). The camera behaviour is unchanged.
 
 ## What's new
 
